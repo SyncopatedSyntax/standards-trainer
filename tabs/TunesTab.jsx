@@ -16,10 +16,15 @@ import { ACCENT } from '../lib/tool.js';
 import TuneStatus, { groupByStage, STAGES, UP_NEXT } from '../components/TuneStatus.jsx';
 import { TIERS, CORE_TUNES } from '../data/tunes.js';
 import { tuneIsReady, todayStr, lastPlayed, agoLabel } from '../lib/srs.js';
+import { K_TUNE_SORT, read, write } from '../lib/store.js';
 
 const slug = s => (s || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40);
+// A–Z the way a fake book's index files them: a leading "The" is ignored, so
+// The Girl from Ipanema sits under G.
+const titleKey = t => (t.title || '').toLowerCase().replace(/^the\s+/, '').replace(/^[^a-z0-9]+/, '');
+const byTitle = (a, b) => titleKey(a).localeCompare(titleKey(b));
 
-export default function TunesTab({ tunes, byId, active, upNext, srs, notes, skills, onActivate, onDeactivate, onSetNote, onToggleNext, onAddTune, onRemoveCustom, onGrade, onUngrade, onEditAnswer, onDeleteAnswer, onClearEarlier, onSetTuneSkill, scrollRef, openId, onOpened }) {
+export default function TunesTab({ tunes, byId, active, upNext, srs, notes, skills, rules, onActivate, onDeactivate, onSetNote, onToggleNext, onAddTune, onRemoveCustom, onGrade, onUngrade, onEditAnswer, onDeleteAnswer, onClearEarlier, onSetTuneSkill, scrollRef, openId, onOpened }) {
   const [sel, setSel] = useState(null);
   // Open on your own repertoire once you have one. The core path is the right
   // first screen exactly once — after that, "what am I working on" is the
@@ -28,6 +33,11 @@ export default function TunesTab({ tunes, byId, active, upNext, srs, notes, skil
   const [search, setSearch] = useState('');
   const [adding, setAdding] = useState(false);
   const [pickHint, setPickHint] = useState(false);   // arrived at the core path via "+ Add a tune"
+  // Grouped (stages in Mine, tiers in Core and All) or one A–Z list. Read
+  // here, at render, never at module load (the sync engine applies remote
+  // changes on import), and remembered.
+  const [order, setOrderState] = useState(() => (read(K_TUNE_SORT, 'group') === 'az' ? 'az' : 'group'));
+  const setOrder = o => { setOrderState(o); write(K_TUNE_SORT, o); };
 
   const [draft, setDraft] = useState({ title: '', composer: '', key: '', form: 'AABA', bars: 32, feel: '' });
   const savedScrollY = useRef(0);
@@ -58,15 +68,21 @@ export default function TunesTab({ tunes, byId, active, upNext, srs, notes, skil
   // your own list is what to play and what you already know. Within a stage,
   // the `byAttention` order Progress uses too.
   const grouped = useMemo(() => {
+    const coreGroup = { tier: { n: 'core-match', label: 'In the core path', blurb: 'Not yours yet. Tap one to start learning it, or put it on Up next.', colour: '#8a88a0' }, tunes: coreMatches };
+    if (order === 'az') {
+      const label = filter === 'mine' ? 'Your tunes, A–Z' : filter === 'core' ? 'The core path, A–Z' : 'Every tune, A–Z';
+      const blurb = filter === 'all' ? 'The core path and your own tunes together.' : '';
+      return [{ tier: { n: 'az', label, blurb }, tunes: [...list].sort(byTitle) }, { ...coreGroup, tunes: [...coreMatches].sort(byTitle) }].filter(g => g.tunes.length);
+    }
     if (filter === 'mine') {
-      const st = groupByStage(list.filter(t => active.includes(t.id)).map(t => t.id), srs, skills, today);
+      const st = groupByStage(list.filter(t => active.includes(t.id)).map(t => t.id), srs, skills, today, rules);
       const nextIds = upNext.filter(id => !active.includes(id) && list.some(t => t.id === id));
       const head = s => ({ n: s.id, label: s.label, blurb: s.blurb, colour: s.colour });
       return [
         ...STAGES.filter(s => s.id !== 'repertoire').map(s => ({ tier: head(s), tunes: st[s.id].map(id => byId.get(id)) })),
         { tier: head(UP_NEXT), tunes: nextIds.map(id => byId.get(id)) },
         { tier: head(STAGES.find(s => s.id === 'repertoire')), tunes: st.repertoire.map(id => byId.get(id)) },
-        { tier: { n: 'core-match', label: 'In the core path', blurb: 'Not yours yet. Tap one to start learning it, or put it on Up next.', colour: '#8a88a0' }, tunes: coreMatches },
+        coreGroup,
       ].filter(g => g.tunes.length);
     }
     const out = [];
@@ -77,12 +93,12 @@ export default function TunesTab({ tunes, byId, active, upNext, srs, notes, skil
     const custom = list.filter(t => t.custom);
     if (custom.length) out.push({ tier: { n: 0, label: 'Your own tunes', blurb: 'Added by you — they schedule exactly like the rest.' }, tunes: custom });
     return out;
-  }, [list, filter, srs, skills, today, active, upNext, byId, coreMatches]);
+  }, [list, filter, order, srs, skills, rules, today, active, upNext, byId, coreMatches]);
   const noResults = !!q && grouped.every(g => !g.tunes.length);
   const counts = useMemo(() => {
-    const st = groupByStage(active, srs, skills, today);
+    const st = groupByStage(active, srs, skills, today, rules);
     return { learned: st.refresher.length + st.repertoire.length, learning: st.learning.length, next: upNext.filter(id => !active.includes(id)).length };
-  }, [active, upNext, srs, skills, today]);
+  }, [active, upNext, srs, skills, rules, today]);
 
   // Opened from another tab. This sits above the early return below, with
   // every other hook — a hook after it would not run on the renders where a
@@ -103,7 +119,7 @@ export default function TunesTab({ tunes, byId, active, upNext, srs, notes, skil
 
   const tune = sel ? byId.get(sel) : null;
   if (tune) {
-    return <TuneDetail tune={tune} active={active} upNext={upNext} srs={srs} notes={notes} skills={skills}
+    return <TuneDetail tune={tune} active={active} upNext={upNext} srs={srs} notes={notes} skills={skills} rules={rules}
       onBack={back} onActivate={onActivate} onDeactivate={onDeactivate}
       onSetNote={onSetNote} onToggleNext={onToggleNext} onGrade={onGrade} onUngrade={onUngrade} onEditAnswer={onEditAnswer} onDeleteAnswer={onDeleteAnswer} onClearEarlier={onClearEarlier} onSetTuneSkill={onSetTuneSkill} onRemoveCustom={onRemoveCustom} />;
   }
@@ -173,10 +189,19 @@ export default function TunesTab({ tunes, byId, active, upNext, srs, notes, skil
       <input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search by title or composer…"
         style={{ width: '100%', background: '#13121f', border: '1px solid #2a2840', borderRadius: '9px', padding: '9px 12px', color: '#fff', fontSize: '13px', marginBottom: '10px', outline: 'none' }} />
 
-      <div style={{ display: 'flex', gap: '5px', flexWrap: 'wrap', marginBottom: '12px' }}>
+      <div style={{ display: 'flex', gap: '5px', flexWrap: 'wrap', alignItems: 'center', marginBottom: '12px' }}>
         {pill('mine', '★ Mine', active.length + counts.next)}
         {pill('core', 'Core path', CORE_TUNES.length)}
         {pill('all', 'All', tunes.length)}
+        {/* How the list is laid out: grouped as before, or one A–Z list. */}
+        <div role="group" aria-label="Sort" style={{ marginLeft: 'auto', display: 'flex', border: '1px solid #2a2840', borderRadius: '20px', overflow: 'hidden' }}>
+          {[['group', filter === 'mine' ? 'Stages' : 'Tiers'], ['az', 'A–Z']].map(([id, label]) => (
+            <button key={id} onClick={() => setOrder(id)} aria-pressed={order === id}
+              style={{ padding: '5px 11px', cursor: 'pointer', fontSize: '11px', fontWeight: 700, border: 'none', background: order === id ? ACCENT + '22' : '#13121f', color: order === id ? ACCENT : '#777' }}>
+              {label}
+            </button>
+          ))}
+        </div>
       </div>
 
       {pickHint && filter === 'core' && (

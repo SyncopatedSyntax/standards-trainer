@@ -14,7 +14,7 @@ import StandardsHeader from './components/StandardsHeader.jsx';
 import { TOOL, ACCENT } from './lib/tool.js';
 import { CORE_TUNES, SKILLS } from './data/tunes.js';
 import { K_ACTIVE, K_SRS, K_NOTES, K_CUSTOM, K_NEXT, K_SETTINGS, K_TUNE_SKILLS, read, write } from './lib/store.js';
-import { gradeCard, ungradeCard, editAnswer, deleteAnswer, clearEarlier, cardId, withMaxGap, DEFAULT_MAX_GAP, withTuneSkills } from './lib/srs.js';
+import { gradeCard, ungradeCard, editAnswer, deleteAnswer, clearEarlier, cardId, withRules, normRules, DEFAULT_RULES, withTuneSkills } from './lib/srs.js';
 import { migrateCharts } from './lib/migrate.js';
 import TodayTab from './tabs/TodayTab.jsx';
 import TunesTab from './tabs/TunesTab.jsx';
@@ -25,6 +25,9 @@ import SettingsTab from './tabs/SettingsTab.jsx';
 // Anything the on-screen keyboard opens for. <select> counts: iOS shows a
 // picker wheel that covers the page the same way.
 const isFormField = el => !!el && /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName);
+
+// The review rules' keys in js_settings (lib/srs.js DEFAULT_RULES).
+const RULE_KEYS = ['got', 'almost', 'shaky', 'solid', 'maxGap'];
 
 const TABS = [
   { id: 'today', label: 'Today', icon: '🌅' },
@@ -95,17 +98,27 @@ export default function App() {
     setUpNext(n); write(K_NEXT, n);
   }, []);
 
-  // Written only when changed; an absent setting reads as the default.
-  const setMaxGap = useCallback(days => {
-    setSettings(prev => { const s = { ...prev, maxGap: days }; write(K_SETTINGS, s); return s; });
+  // The review rules (lib/srs.js RULES): Got it / Almost multipliers, where
+  // Shaky goes back to, when a skill is solid, and the longest gap. Stored in
+  // js_settings beside each other, written only when changed; anything absent
+  // reads as the default, so Reset just removes them.
+  // Stored already made consistent (normRules), so what is saved is exactly
+  // what Settings shows: typing an Almost above Got it saves Got it's value.
+  const setRules = useCallback(patch => {
+    setSettings(prev => {
+      const s = { ...prev, ...normRules({ ...DEFAULT_RULES, ...prev, ...patch }) };
+      write(K_SETTINGS, s); return s;
+    });
   }, []);
-  const maxGap = settings.maxGap === undefined ? DEFAULT_MAX_GAP : settings.maxGap;
-  // The engine needs the ceiling too: an Almost on a solid skill halves the gap
-  // it actually had, which above the ceiling is the ceiling (lib/srs.js).
-  const capRef = useRef(maxGap); capRef.current = maxGap;
-  // Every screen reads the schedule through the refresher ceiling; grading
-  // and history edits go to the raw cards via srsRef (lib/srs.js capDue).
-  const srsView = useMemo(() => withMaxGap(srs, maxGap), [srs, maxGap]);
+  const resetRules = useCallback(() => {
+    setSettings(prev => { const s = { ...prev }; for (const k of RULE_KEYS) delete s[k]; write(K_SETTINGS, s); return s; });
+  }, []);
+  const rules = useMemo(() => normRules({ ...DEFAULT_RULES, ...settings }), [settings]);
+  const rulesRef = useRef(rules); rulesRef.current = rules;
+  // Every screen reads the history replayed under the current rules, so a
+  // change in Settings moves every tune at once; grading and history edits go
+  // to the raw cards via srsRef (lib/srs.js withRules).
+  const srsView = useMemo(() => withRules(srs, rules), [srs, rules]);
 
   // Dropping a tune removes its cards too. Keeping orphaned SRS state would
   // resurrect old intervals if it were ever taken back on, which reads as a
@@ -147,11 +160,11 @@ export default function App() {
     setSrs(s); write(K_SRS, s);
   }, []);
   // `answer` is 'got' | 'almost' | 'shaky'.
-  const grade = useCallback((id, answer) => putCard(id, gradeCard(srsRef.current[id], answer, undefined, capRef.current)), [putCard]);
-  const ungrade = useCallback(id => putCard(id, ungradeCard(srsRef.current[id], undefined, capRef.current)), [putCard]);
-  const editAns = useCallback((id, date, change) => putCard(id, editAnswer(srsRef.current[id], date, change, undefined, capRef.current)), [putCard]);
-  const deleteAns = useCallback((id, date) => putCard(id, deleteAnswer(srsRef.current[id], date, capRef.current)), [putCard]);
-  const clearEarly = useCallback(id => putCard(id, clearEarlier(srsRef.current[id], capRef.current)), [putCard]);
+  const grade = useCallback((id, answer) => putCard(id, gradeCard(srsRef.current[id], answer, undefined, rulesRef.current)), [putCard]);
+  const ungrade = useCallback(id => putCard(id, ungradeCard(srsRef.current[id], undefined, rulesRef.current)), [putCard]);
+  const editAns = useCallback((id, date, change) => putCard(id, editAnswer(srsRef.current[id], date, change, undefined, rulesRef.current)), [putCard]);
+  const deleteAns = useCallback((id, date) => putCard(id, deleteAnswer(srsRef.current[id], date, rulesRef.current)), [putCard]);
+  const clearEarly = useCallback(id => putCard(id, clearEarlier(srsRef.current[id], rulesRef.current)), [putCard]);
 
   const setNote = useCallback((tuneId, text) => {
     const n = { ...notesRef.current, [tuneId]: text };
@@ -254,7 +267,7 @@ export default function App() {
     <div style={{ background: '#0f0e17', minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', color: ACCENT, fontSize: '16px' }}>Loading…</div>
   );
 
-  const shared = { tunes, byId, active, upNext, srs: srsView, notes, skills: skillsView };
+  const shared = { tunes, byId, active, upNext, srs: srsView, notes, skills: skillsView, rules };
 
   return (
     <div style={{ background: '#0f0e17', height: '100dvh', display: 'flex', flexDirection: 'column', color: '#fffffe', fontFamily: 'var(--font-body)', WebkitFontSmoothing: 'antialiased' }}>
@@ -266,8 +279,8 @@ export default function App() {
           {tab === 'today' && <TodayTab {...shared} onGrade={grade} onUngrade={ungrade} onGoTunes={() => goTab('tunes')} onGoTune={goTune} />}
           {tab === 'tunes' && <TunesTab {...shared} onActivate={activate} onDeactivate={deactivate} onSetNote={setNote} onToggleNext={toggleNext} onAddTune={addTune} onRemoveCustom={removeCustom} onGrade={grade} onUngrade={ungrade} onEditAnswer={editAns} onDeleteAnswer={deleteAns} onClearEarlier={clearEarly} onSetTuneSkill={setTuneSkill} scrollRef={scrollRef} openId={openTune} onOpened={clearOpenTune} />}
           {tab === 'progress' && <ProgressTab {...shared} onGoTunes={() => goTab('tunes')} onGoTune={goTune} />}
-          {tab === 'guide' && <GuideTab />}
-          {tab === 'settings' && <SettingsTab maxGap={maxGap} onSetMaxGap={setMaxGap} />}
+          {tab === 'guide' && <GuideTab rules={rules} />}
+          {tab === 'settings' && <SettingsTab rules={rules} onSetRules={setRules} onResetRules={resetRules} />}
         </div>
       </div>
     </div>

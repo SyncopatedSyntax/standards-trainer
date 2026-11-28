@@ -4,19 +4,19 @@
 // forScore — this app tracks what you know, not the music.
 
 import { useState } from 'react';
-import { btn, panel, labelCss, TextArea, GRADE_UI } from './ui.jsx';
+import { btn, panel, labelCss, TextArea, GRADE_UI, AnswerLabel, answerBtnInner } from './ui.jsx';
 import AnswerHistory from './AnswerHistory.jsx';
 import { StageBadge, UP_NEXT } from './TuneStatus.jsx';
 import { ACCENT } from '../lib/tool.js';
-import { cardId, isSkillSolid, todayStr, tuneStage, learnedOn, relativeDay, gradedToday, lastGrade, GRADES, dayLabel, tuneSkills, lastPlayed, agoLabel } from '../lib/srs.js';
+import { cardId, isSkillSolid, todayStr, tuneStage, learnedOn, relativeDay, gradedToday, lastGrade, GRADES, dayLabel, tuneSkills, lastPlayed, agoLabel, previewAnswer } from '../lib/srs.js';
 
-export default function TuneDetail({ tune, active, upNext, srs, notes, skills, onBack, onActivate, onDeactivate, onSetNote, onToggleNext, onGrade, onUngrade, onEditAnswer, onDeleteAnswer, onClearEarlier, onSetTuneSkill, onRemoveCustom }) {
+export default function TuneDetail({ tune, active, upNext, srs, notes, skills, rules, onBack, onActivate, onDeactivate, onSetNote, onToggleNext, onGrade, onUngrade, onEditAnswer, onDeleteAnswer, onClearEarlier, onSetTuneSkill, onRemoveCustom }) {
   const today = todayStr();
   const isActive = active.includes(tune.id);
   const planned = !isActive && upNext.includes(tune.id);
-  const stage = isActive ? tuneStage(srs, tune.id, skills, today) : planned ? 'next' : null;
+  const stage = isActive ? tuneStage(srs, tune.id, skills, today, rules) : planned ? 'next' : null;
   const ready = stage === 'repertoire';
-  const learned = isActive && stage !== 'learning' ? learnedOn(srs, tune.id, skills) : null;
+  const learned = isActive && stage !== 'learning' ? learnedOn(srs, tune.id, skills, rules) : null;
   const played = isActive ? lastPlayed(srs, tune.id, skills) : null;
   const counted = new Set(tuneSkills(skills, tune.id).map(s => s.id));
   const [confirmDrop, setConfirmDrop] = useState(false);
@@ -51,7 +51,7 @@ export default function TuneDetail({ tune, active, upNext, srs, notes, skills, o
         )}
         <div style={{ marginTop: '10px', borderTop: '1px solid #1a1928', paddingTop: '8px' }}>
           {fact('Usual key', tune.key === 'modal' ? 'modal — no single key' : tune.key)}
-          {fact('Form', `${tune.form === 'through' ? 'through-composed' : tune.form} · ${tune.bars} bars`)}
+          {fact('Form', `${tune.form === 'through' ? 'through-composed' : tune.form}${tune.sections ? ` (${tune.sections.join('-')})` : ''} · ${tune.bars} bars`)}
           {fact('Feel', tune.feel)}
           {fact('Tempo', `${tune.tempoLo}–${tune.tempoHi} bpm`)}
         </div>
@@ -136,8 +136,8 @@ export default function TuneDetail({ tune, active, upNext, srs, notes, skills, o
               const done = gradedToday(card, today);
               const chosen = done ? lastGrade(card) : null;
               const pick = g => chosen === g
-                ? { ...btn(true, GRADE_UI[g].color), flex: 1, minHeight: '44px', background: GRADE_UI[g].color, color: GRADE_UI[g].ink, borderColor: GRADE_UI[g].color, fontWeight: 800 }
-                : { ...btn(false, GRADE_UI[g].color), flex: 1, minHeight: '44px', color: GRADE_UI[g].text, borderColor: GRADE_UI[g].color + '44' };
+                ? { ...btn(true, GRADE_UI[g].color), ...answerBtnInner, flex: 1, minHeight: '50px', fontSize: '13px', background: GRADE_UI[g].color, color: GRADE_UI[g].ink, borderColor: GRADE_UI[g].color, fontWeight: 800 }
+                : { ...btn(false, GRADE_UI[g].color), ...answerBtnInner, flex: 1, minHeight: '50px', fontSize: '13px', color: GRADE_UI[g].text, borderColor: GRADE_UI[g].color + '44' };
               return (
                 <div key={s.id} style={{ background: '#0f0e17', border: `1px solid ${solid ? ACCENT + '55' : '#2a2840'}`, borderRadius: '9px', padding: '9px' }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
@@ -150,7 +150,8 @@ export default function TuneDetail({ tune, active, upNext, srs, notes, skills, o
                   <div style={{ display: 'flex', gap: '6px' }}>
                     {GRADES.map(g => (
                       <button key={g} onClick={() => onGrade(id, g)} aria-pressed={chosen === g} style={pick(g)}>
-                        {chosen === g ? `✓ ${GRADE_UI[g].label}` : GRADE_UI[g].label}
+                        <AnswerLabel label={chosen === g ? `✓ ${GRADE_UI[g].label}` : GRADE_UI[g].label}
+                          when={relativeDay(previewAnswer(card, g, today, rules).nextDue, today)} />
                       </button>
                     ))}
                   </div>

@@ -82,9 +82,9 @@ export const UP_NEXT = { id: 'next', label: 'Up next', colour: '#8a88a0',
   blurb: 'Tunes you plan to learn. Nothing is scheduled until you start one.' };
 
 // Taken-on tune ids split by stage, each group in `byAttention` order.
-export function groupByStage(ids, srs, skills, today = todayStr()) {
+export function groupByStage(ids, srs, skills, today = todayStr(), rules) {
   const out = { refresher: [], learning: [], repertoire: [] };
-  for (const id of [...ids].sort(byAttention(srs, skills, today))) out[tuneStage(srs, id, skills, today)].push(id);
+  for (const id of [...ids].sort(byAttention(srs, skills, today))) out[tuneStage(srs, id, skills, today, rules)].push(id);
   return out;
 }
 

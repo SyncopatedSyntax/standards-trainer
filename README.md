@@ -9,11 +9,13 @@ a Real Book — not a replacement for them. Those hold the music; this keeps tra
 of three things: which standards you are **learning**, which you have
 **learned**, and which **need a refresher** before they fade.
 
-Forty-four standards in teaching order, four skills each (head, changes, form,
-solo), and a spaced-repetition queue that tells you what to play today. Your
-tunes are grouped by stage, with an **Up next** list for what you plan to learn,
-and a ceiling on how long any tune can go unreviewed (two months unless you
-change it). Every answer is kept, and can be changed or deleted later. Each tune
+Fifty-six standards in teaching order (or A–Z), four skills each (head,
+changes, form, solo), and a review queue that tells you what to play today.
+Answer Got it, Almost or Shaky — it doesn't have to be perfect — and each
+button says when that skill will come back. The rules behind it are five
+numbers you can see and change in Settings, with a button to put the defaults
+back. Your tunes are grouped by stage, with an **Up next** list for what you
+plan to learn. Every answer is kept, and can be changed or deleted later. Each tune
 carries a few researched notes on where it came from, and a few things to try
 with it on guitar specifically.
 

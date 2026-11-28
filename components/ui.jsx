@@ -20,6 +20,19 @@ export const GRADE_UI = {
   shaky: { label: 'Shaky', mark: '↺', color: '#ff6363', text: '#ff8f8f', ink: '#2a0808' },
 };
 export const gradeText = g => `${GRADE_UI[g].mark} ${GRADE_UI[g].label}`;
+// An answer button's two lines: the answer, and when it would bring the skill
+// back ("in 8 days") — so the choice is visible before it is made. Zak once
+// found Almost sending a skill further out than Got it; with the outcome on
+// the button, a rule like that cannot hide.
+export const answerBtnInner = { display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: '1px', lineHeight: 1.2 };
+export function AnswerLabel({ label, when }) {
+  return (
+    <>
+      <span>{label}</span>
+      {when && <span style={{ fontSize: '11px', fontWeight: 600, opacity: 0.85 }}>{when}</span>}
+    </>
+  );
+}
 export const labelCss = { fontSize: '10px', color: '#888', letterSpacing: '1px', textTransform: 'uppercase', fontWeight: 700, marginBottom: '6px' };
 
 // Labelled text input.

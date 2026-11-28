@@ -13,9 +13,9 @@
 // with Undo — that is also the feedback that a tap registered.
 
 import { useState, useMemo } from 'react';
-import { btn, panel, labelCss, EmptyState, GRADE_UI, gradeText } from '../components/ui.jsx';
+import { btn, panel, labelCss, EmptyState, GRADE_UI, gradeText, AnswerLabel, answerBtnInner } from '../components/ui.jsx';
 import { ACCENT } from '../lib/tool.js';
-import { dueCards, todayStr, relativeDay, GRADES } from '../lib/srs.js';
+import { dueCards, todayStr, relativeDay, GRADES, previewAnswer } from '../lib/srs.js';
 
 const GOT = GRADE_UI.got.color;
 
@@ -23,7 +23,7 @@ const GOT = GRADE_UI.got.color;
 // a row of their own under it — beside the text, three buttons squeezed the
 // skill's description into a sliver. Answered: one line with the result, when
 // it comes back, and Undo.
-function SkillRow({ card, skill, result, nextDue, today, onAnswer, onUndo }) {
+function SkillRow({ card, skill, result, nextDue, preview, today, onAnswer, onUndo }) {
   const answered = result !== undefined;
   return (
     <div style={{ borderTop: '1px solid #1f1d2e', padding: '9px 0' }}>
@@ -45,8 +45,8 @@ function SkillRow({ card, skill, result, nextDue, today, onAnswer, onUndo }) {
           <div style={{ display: 'flex', gap: '6px', marginTop: '8px' }}>
             {GRADES.map(g => (
               <button key={g} onClick={() => onAnswer(g)}
-                style={{ ...btn(true, GRADE_UI[g].color), flex: 1, minHeight: '44px', padding: '6px 8px', fontSize: '12.5px' }}>
-                {GRADE_UI[g].label}
+                style={{ ...btn(true, GRADE_UI[g].color), ...answerBtnInner, flex: 1, minHeight: '50px', padding: '6px 8px', fontSize: '13px' }}>
+                <AnswerLabel label={GRADE_UI[g].label} when={preview ? relativeDay(preview(g).nextDue, today) : null} />
               </button>
             ))}
           </div>
@@ -56,7 +56,7 @@ function SkillRow({ card, skill, result, nextDue, today, onAnswer, onUndo }) {
   );
 }
 
-export default function TodayTab({ byId, active, srs, notes, skills, onGrade, onUngrade, onGoTunes, onGoTune }) {
+export default function TodayTab({ byId, active, srs, notes, skills, rules, onGrade, onUngrade, onGoTunes, onGoTune }) {
   // Snapshot: computed once, from the schedule as it stood when the tab opened.
   const [queue] = useState(() => dueCards(srs, active, skills));
   const [done, setDone] = useState({});     // cardId -> 'got' | 'almost' | 'shaky', this visit
@@ -138,8 +138,8 @@ export default function TodayTab({ byId, active, srs, notes, skills, onGrade, on
       ) : (
         <div style={{ fontSize: '11.5px', color: '#888', lineHeight: 1.6, marginBottom: '10px' }}>
           Pick any tune and any skill and play it, chart out of sight — a backing track is fine.
-          <b style={{ color: GRADE_UI.got.text }}> Got it</b> means you could play it at a jam tonight: from memory, in time, no stops.
-          <b style={{ color: GRADE_UI.almost.text }}> Almost</b>: you got through, with slips.
+          <b style={{ color: GRADE_UI.got.text }}> Got it</b>: you could call it tonight — through the form from memory, no stopping. Small slips you play through are fine.
+          <b style={{ color: GRADE_UI.almost.text }}> Almost</b>: you got through, but needed a peek, a restart or a slower tempo.
           <b style={{ color: GRADE_UI.shaky.text }}> Shaky</b>: you couldn&rsquo;t get through.
         </div>
       )}
@@ -180,6 +180,7 @@ export default function TodayTab({ byId, active, srs, notes, skills, onGrade, on
               {cards.map(c => (
                 <SkillRow key={c.id} card={c} skill={skillById.get(c.skill)} result={done[c.id]}
                   nextDue={srs[c.id]?.nextDue} today={today}
+                  preview={g => previewAnswer(srs[c.id], g, today, rules)}
                   onAnswer={g => answer(c.id, g)} onUndo={() => undo(c.id)} />
               ))}
 
@@ -203,7 +204,7 @@ export default function TodayTab({ byId, active, srs, notes, skills, onGrade, on
       </div>
 
       <div style={{ fontSize: '10px', color: '#666', marginTop: '12px', textAlign: 'center', lineHeight: 1.6 }}>
-        Shaky brings it back tomorrow, Almost in a few days. Got it pushes it further out each time.
+        Each button says when that skill comes back. The rules behind it are in Settings, and you can change them.
       </div>
     </div>
   );

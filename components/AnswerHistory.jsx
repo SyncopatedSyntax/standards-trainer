@@ -171,7 +171,7 @@ export default function AnswerHistory({ tune, srs, skills, today, onEdit, onDele
                 return (
                   <div key={k} style={{ display: 'flex', alignItems: 'center', gap: '8px', padding: '2px 0' }}>
                     <span style={{ flex: 1, fontSize: '12.5px', color: '#ddd', fontWeight: 700 }}>{label[e.skill]}</span>
-                    <span style={{ fontSize: '12px', color: e.reps > 0 ? GRADE_UI.got.text : GRADE_UI.shaky.text, fontWeight: 700 }}>{e.reps > 0 ? `✓ ${e.reps} in a row` : '↺ ended Shaky'}</span>
+                    <span style={{ fontSize: '12px', color: e.gap > 1 ? GRADE_UI.got.text : GRADE_UI.shaky.text, fontWeight: 700 }}>{e.gap > 1 ? `reached a ${e.gap}-day gap` : '↺ ended Shaky'}</span>
                     <button onClick={() => { setEditing(k); setDone(null); }} style={small}>Clear</button>
                   </div>
                 );

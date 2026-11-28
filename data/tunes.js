@@ -1,9 +1,15 @@
 // ── The core curriculum ───────────────────────────────────────────────────
-// Forty-four tunes that actually get called at jams, ordered so each tier only
+// Fifty-six tunes that actually get called at jams, ordered so each tier only
 // asks for one new thing. (Twenty-five at launch; Zak added fifteen more in
 // October 2026 — mostly swing-era vocal standards, which landed at the end of
 // tier 3, plus a jump blues in tier 1 and a sixteen-bar minor blues in tier 2 —
-// then four more swing-era tunes at the end of tier 3 at the end of the month.)
+// then four more swing-era tunes at the end of tier 3 at the end of the month,
+// and twelve in November: All Blues at the end of tier 1, How High the Moon at
+// the end of tier 4, and the rest at the end of tier 3, easiest first.)
+//
+// `sections` is given only where the sections are NOT equal (Ipanema's
+// sixteen-bar bridge, Alone Together's fourteen-bar A sections); otherwise a
+// form's bars divide evenly between its letters.
 //
 // WHAT IS IN HERE, AND WHY IT STOPS THERE
 //
@@ -120,6 +126,20 @@ export const CORE_TUNES = [
     ],
   },
 
+  { id: 'all-blues', title: 'All Blues', composer: 'Miles Davis', key: 'G', form: 'blues', bars: 12,
+    feel: 'Jazz waltz (6/8)', tempoLo: 120, tempoHi: 180, tier: 1,
+    why: 'A twelve-bar blues in 6/8 over a vamp — the modal sound of So What with a blues form underneath, and your first tune in three.',
+    facts: [
+      'Recorded on 22 April 1959 for Kind of Blue — the album’s second session, which also produced Flamenco Sketches — and released that August.',
+      'Bill Evans’s liner notes call it “a 6/8 twelve-measure blues form that produces its mood through only a few modal changes and Miles Davis’ free melodic conception.”',
+      'Davis played it with John Coltrane, Cannonball Adderley, Bill Evans, Paul Chambers and Jimmy Cobb. The groove rests on Chambers’s repeated bass figure under a vamp that hardly moves.',
+    ],
+    guitar: [
+      'Count it in six but feel two big beats to the bar. Play the vamp with the thumb on the low root and short chords on the top strings until the lilt is automatic.',
+      'The tonic G is at the 3rd fret on the low E string and the 10th fret on the A string. The 3rd-fret area has everything the tune needs within four frets.',
+      'The chords barely move, so the solo is about sound rather than changes. Stay in one Mixolydian position for a whole chorus and leave space between phrases.',
+    ],
+  },
   // ── Tier 2 · Short forms ───────────────────────────────────────────────
   { id: 'blue-bossa', title: 'Blue Bossa', composer: 'Kenny Dorham', key: 'Cm', form: 'AB', bars: 16,
     feel: 'Bossa nova', tempoLo: 130, tempoHi: 170, tier: 2,
@@ -559,6 +579,146 @@ export const CORE_TUNES = [
     ],
   },
 
+  { id: 'aint-she-sweet', title: "Ain't She Sweet", composer: 'Milton Ager & Jack Yellen', key: 'Eb', form: 'AABA', bars: 32,
+    feel: 'Medium swing / two-beat', tempoLo: 120, tempoHi: 180, tier: 3,
+    why: 'A 1927 Tin Pan Alley hit built from short, repeating phrases — the easiest AABA here to hear once and remember.',
+    facts: [
+      'Milton Ager wrote the music and Jack Yellen the words; their firm, Ager, Yellen & Bornstein, published it on 17 January 1927. Ager wrote it for his daughter Shana, later the political commentator Shana Alexander.',
+      'It was recorded over and over in 1927 — Gene Austin, Ben Bernie and Harry Richman among many — and became one of the songs that sum up the Roaring Twenties.',
+      'The Beatles recorded it in Hamburg in June 1961, John Lennon singing, at the sessions Bert Kaempfert produced; it was not released until 1964.',
+    ],
+    guitar: [
+      'It is a natural two-beat tune: the thumb plays a bass note on beats 1 and 3, a short chord answers on 2 and 4. Keep it light — the bounce is the point.',
+      'In E♭, the tonic sits at the 6th fret with a root-on-5 grip and the 11th fret with root-on-6. Work from the 6th-fret area and the whole form stays under one hand.',
+      'The A sections are almost the same eight bars. Settle one fingering for them in a single position, so the bridge is the only place your hand has to travel.',
+    ],
+  },
+  { id: 'wrap-your-troubles-in-dreams', title: 'Wrap Your Troubles in Dreams', composer: 'Harry Barris, Ted Koehler & Billy Moll', key: 'C', form: 'AABA', bars: 32,
+    feel: 'Medium swing', tempoLo: 110, tempoHi: 160, tier: 3,
+    why: 'A Bing Crosby hit of 1931 with a simple, singable melody — an easy AABA whose bridge turns to the relative minor.',
+    facts: [
+      'Music by Harry Barris, words by Ted Koehler and Billy Moll, published in 1931.',
+      'Bing Crosby recorded it for Victor on 2 March 1931 with Gus Arnheim’s orchestra. One chart history puts it at number four, his first solo record to chart; that rests on a single source.',
+      'Louis Armstrong recorded it in Chicago for OKeh on 4 November 1931 — the same day as his Stardust, in four days of sessions that produced eight sides.',
+    ],
+    guitar: [
+      'In C, the tonic sits at the 8th fret with a root-on-6 grip and the 3rd fret with root-on-5. The bridge leans on A minor, whose root-on-6 grip at the 5th fret is right next door.',
+      'Work it up as a chord melody: the tune on the top two strings, a three-note grip under each new melody note, and let the chords ring between phrases.',
+      'Armstrong’s 1931 record is the model for the phrasing. Learn his vocal line by ear an octave down on the guitar, and notice how far he moves it off the beat.',
+    ],
+  },
+  { id: 'misty', title: 'Misty', composer: 'Erroll Garner', key: 'Eb', form: 'AABA', bars: 32,
+    feel: 'Ballad', tempoLo: 56, tempoHi: 84, tier: 3,
+    why: 'The ballad everyone knows — an AABA that teaches you to play slowly and still keep time.',
+    facts: [
+      'Erroll Garner composed it in 1954 — the usual story is that it came to him on a flight — and recorded it as a piano instrumental on 27 July 1954 for the album Contrasts.',
+      'Johnny Burke added the lyric later; sources disagree on whether that was 1955 or 1959.',
+      'Johnny Mathis’s 1959 recording reached number 12 on the US pop chart and became his signature song. Sarah Vaughan recorded it the same year.',
+    ],
+    guitar: [
+      'Play it as a solo chord melody first. In E♭ the tonic sits at the 6th fret on the A string; give every melody note a grip of its own, with the tune on top.',
+      'Garner’s piano is all big, full chords. On guitar, thin them to three or four notes on the middle and top strings so the melody stays clear above them.',
+      'A ballad at 60 bpm is harder to keep in time than a medium tempo. Practise with the metronome on every beat before you move it to 2 and 4.',
+    ],
+  },
+  { id: 'days-of-wine-and-roses', title: 'Days of Wine and Roses', composer: 'Henry Mancini & Johnny Mercer', key: 'F', form: 'ABAC', bars: 32,
+    feel: 'Medium swing or ballad', tempoLo: 100, tempoHi: 160, tier: 3,
+    why: 'An Oscar-winning film song that every jam knows — an ABAC whose melody moves slowly enough to hear the changes underneath it.',
+    facts: [
+      'Henry Mancini wrote the music and Johnny Mercer the words for Blake Edwards’s 1962 film of the same name. It won the Academy Award for Best Original Song, and the Grammys for Record and Song of the Year.',
+      'The title comes from Ernest Dowson’s 1896 poem Vitae Summa Brevis: “They are not long, the days of wine and roses.”',
+      'Andy Williams’s record and Mancini’s own both reached the Billboard Top 40.',
+    ],
+    guitar: [
+      'In F, start from the 8th fret with a root-on-5 grip, or the 1st fret with root-on-6. The 8th-fret area keeps the tune clear of open strings, so it moves to any key unchanged.',
+      'The melody is mostly long notes. Play it as a chord melody: a new grip under each melody note, the tune on the top string, and let each one ring for its full length.',
+      'ABAC: bars 17 to 24 repeat the opening. Learn the first sixteen and the last eight and you have the whole tune.',
+    ],
+  },
+  { id: 'it-could-happen-to-you', title: 'It Could Happen to You', composer: 'Jimmy Van Heusen & Johnny Burke', key: 'Eb', form: 'ABAC', bars: 32,
+    feel: 'Medium swing or ballad', tempoLo: 120, tempoHi: 190, tier: 3,
+    why: 'A 1944 film song that jazz players turned into a medium-tempo vehicle — an ABAC whose second half starts like the first and ends somewhere new.',
+    facts: [
+      'Written by Jimmy Van Heusen and Johnny Burke for the Paramount film And the Angels Sing (1944), where Dorothy Lamour introduced it; period sheet music credits her and Fred MacMurray.',
+      'Jo Stafford had the first hit: her record reached the Billboard best-seller chart in 1944, at number ten, for a single week.',
+      'The Miles Davis Quintet’s 1956 recording, with John Coltrane, helped turn it from a ballad into a medium-up jazz vehicle, and Chet Baker named a 1958 album after it.',
+    ],
+    guitar: [
+      'In E♭, the tonic sits at the 6th fret with a root-on-5 grip and the 11th with root-on-6. Stay around the 6th fret and the whole form falls within four or five frets.',
+      'ABAC: the third section is the first again. Learn bars 1 to 8 cold and you have half the tune; put the effort into the last eight, where it goes somewhere new.',
+      'Comp it with drop-2 voicings on the middle four strings, four to the bar, moving each grip to the next by the smallest step you can find.',
+    ],
+  },
+  { id: 'just-friends', title: 'Just Friends', composer: 'John Klenner & Sam M. Lewis', key: 'G', form: 'ABAC', bars: 32,
+    feel: 'Medium-up swing', tempoLo: 140, tempoHi: 220, tier: 3,
+    why: 'A 1931 ballad that jazz players took up-tempo — an ABAC that starts away from home, on the IV chord.',
+    facts: [
+      'Written in 1931 by John Klenner, with words by Sam M. Lewis. Red McKenzie’s orchestra introduced it that October, and Russ Columbo’s Victor record of January 1932 was its first real hit.',
+      'Charlie Parker recorded it on 30 November 1949 at the first Charlie Parker with Strings session, with Mitch Miller on oboe. It became his best-selling single.',
+      'Chet Baker’s 1955 recording is often called the definitive vocal version.',
+    ],
+    guitar: [
+      'In G, the tonic is at the 3rd fret on the low E string and the 10th on the A string, and the tune starts on the IV chord — C, at the 3rd fret on the A string.',
+      'Parker’s solo on the strings record is a lesson in long, flowing lines. Learn one phrase of it by ear each week and find it in two positions on the neck.',
+      'Up-tempo, comp in two: a bass note on beats 1 and 3, a short chord on 2 and 4. It holds the time and leaves the soloist room.',
+    ],
+  },
+  { id: 'the-girl-from-ipanema', title: 'The Girl from Ipanema', composer: 'Antônio Carlos Jobim & Vinícius de Moraes', key: 'F', form: 'AABA', bars: 40, sections: [8, 8, 16, 8],
+    feel: 'Bossa nova', tempoLo: 120, tempoHi: 150, tier: 3,
+    why: 'The bossa nova everyone knows — an AABA whose bridge runs sixteen bars and travels a long way from home.',
+    facts: [
+      'Jobim wrote the music and Vinícius de Moraes the Portuguese words in 1962; Norman Gimbel wrote the English lyric. The inspiration was Helô Pinheiro, seventeen, who passed the Veloso bar on her way to the beach in Ipanema.',
+      'Getz/Gilberto was recorded in March 1963 and released in 1964, with João Gilberto singing in Portuguese and Astrud Gilberto in English — her first professional recording. The song won the Grammy for Record of the Year in 1965.',
+      'The original recording is in D♭, but the Real Book and most fake books have it in F, which is where it gets called.',
+    ],
+    guitar: [
+      'The bossa groove is thumb against fingers: the thumb keeps a steady bass on beats 1 and 3 while the fingers pluck the chord in the syncopated rhythm on top.',
+      'The bridge is sixteen bars, not eight, and wanders a long way from F. Learn it as its own little tune, one four-bar phrase at a time.',
+      'In F, the A sections sit well at the 1st fret with root-on-6 grips or the 8th fret with root-on-5. Keep the voicings small — three or four notes on the middle strings.',
+    ],
+  },
+  { id: 'well-you-neednt', title: "Well, You Needn't", composer: 'Thelonious Monk', key: 'F', form: 'AABA', bars: 32,
+    feel: 'Medium-up swing', tempoLo: 160, tempoHi: 220, tier: 3,
+    why: 'A Monk tune whose chords slide by half steps — a head you can learn in a day, odd enough to keep you honest.',
+    facts: [
+      'Usually dated to 1944. Monk recorded it for Blue Note on 24 October 1947 at WOR Studios with Art Blakey and Gene Ramey, and it came out on a 78 backed with ’Round About Midnight.',
+      'Like Epistrophy, its chords move by half steps — and there is still disagreement about what the bridge’s chords should be.',
+      'The Miles Davis Quintet recorded it at its last Prestige session, on 26 October 1956, and it came out on Steamin’.',
+    ],
+    guitar: [
+      'The A section rocks between two chords a half step apart. Find one grip for each, a fret apart on the middle four strings, and the head and the comping fall under the same hand.',
+      'In F, the tonic is at the 1st fret on the low E string and the 8th on the A string. The 8th-fret area keeps both of those grips clear of open strings.',
+      'Monk’s head is rhythm first. Clap it, then play it on a single string, then in position — the accents matter more than the notes.',
+    ],
+  },
+  { id: 'what-is-this-thing-called-love', title: 'What Is This Thing Called Love?', composer: 'Cole Porter', key: 'C', form: 'AABA', bars: 32,
+    feel: 'Medium-up swing', tempoLo: 160, tempoHi: 240, tier: 3,
+    why: 'A Cole Porter tune that lives in minor ii–Vs before it resolves to major — the AABA that teaches half-diminished chords.',
+    facts: [
+      'Written by Cole Porter for the 1929 London revue Wake Up and Dream, where Elsie Carlisle introduced it in March 1929; Frances Shelley sang it when the show reached Broadway that December.',
+      'Porter said its swing between major and minor came from native music he had heard in Morocco — his own account, often repeated and never confirmed.',
+      'Jazz players wrote new melodies over its changes: Tadd Dameron’s Hot House, made famous by Dizzy Gillespie and Charlie Parker, is the best known, and John Coltrane’s Fifth House is another.',
+    ],
+    guitar: [
+      'Most of the tune is minor ii–Vs. Get one half-diminished grip and one 7♭9 grip on the middle four strings so comfortable you can drop them anywhere, then move that pair around.',
+      'In C, play it from the 8th fret with root-on-6 grips or the 3rd fret with root-on-5. The bridge heads towards B♭ — find it at the 6th fret on the low E string before you start.',
+      'It is usually played fast. Practise at half tempo with the metronome on 2 and 4, and comp in short, damped stabs rather than ringing chords.',
+    ],
+  },
+  { id: 'alone-together', title: 'Alone Together', composer: 'Arthur Schwartz & Howard Dietz', key: 'Dm', form: 'AABA', bars: 44, sections: [14, 14, 8, 8],
+    feel: 'Medium swing or latin', tempoLo: 120, tempoHi: 180, tier: 3,
+    why: 'A minor-key standard with fourteen-bar A sections — a long, unusual form that tests whether you can count.',
+    facts: [
+      'Written by Arthur Schwartz and Howard Dietz for the Broadway revue Flying Colors, which opened at the Imperial Theatre on 15 September 1932 and ran for 188 performances.',
+      'Jean Sargent sang it in the show, while Clifton Webb and Tamara Geva danced to it.',
+      'The form is AABA, but the first two A sections run fourteen bars each and the last A only eight — forty-four bars in all, not thirty-two.',
+    ],
+    guitar: [
+      'In D minor, the tonic sits at the 5th fret with a root-on-5 grip and the 10th fret with root-on-6. The 5th-fret area keeps most of the tune under one hand.',
+      'Count the A sections out loud the first few times: fourteen bars, then fourteen again. Comping through it with a strict count is how you stop getting lost at bar 9.',
+      'Minor ii–Vs are everywhere. A half-diminished grip and a 7♭9 grip on the middle four strings will cover most of it.',
+    ],
+  },
   // ── Tier 4 · Bebop & rhythm changes ────────────────────────────────────
   { id: 'nows-the-time', title: "Now's the Time", composer: 'Charlie Parker', key: 'F', form: 'blues', bars: 12,
     feel: 'Medium swing', tempoLo: 140, tempoHi: 190, tier: 4,
@@ -602,6 +762,20 @@ export const CORE_TUNES = [
     ],
   },
 
+  { id: 'how-high-the-moon', title: 'How High the Moon', composer: 'Morgan Lewis & Nancy Hamilton', key: 'G', form: 'ABAC', bars: 32,
+    feel: 'Fast swing', tempoLo: 200, tempoHi: 300, tier: 4,
+    why: 'The tune bebop players blew on most — Charlie Parker’s Ornithology is written on its changes — at a tempo that tests your comping.',
+    facts: [
+      'Written by Morgan Lewis with words by Nancy Hamilton for the 1940 Broadway revue Two for the Show, where Alfred Drake and Frances Comstock sang it — as a slow ballad.',
+      'Ella Fitzgerald recorded it for Decca on 20 December 1947, singing one chorus and scatting the rest, quoting Ornithology along the way.',
+      'Les Paul and Mary Ford’s 1951 record spent nine weeks at number one. Paul played every guitar part himself, stacked up by overdubbing on tape.',
+    ],
+    guitar: [
+      'Les Paul’s 1951 record is the guitar version to know. Learn a phrase of his part by ear, then find it again an octave up on the neck.',
+      'In G, the tonic is at the 3rd fret on the low E string and the 10th on the A string. Pick one area and find every chord of the tune within four frets of it.',
+      'At bebop tempo, comp short and damped, four to the bar on the middle strings, and practise the form at half speed until the changes come without thinking.',
+    ],
+  },
   // ── Tier 5 · The walls ─────────────────────────────────────────────────
   { id: 'all-the-things-you-are', title: 'All The Things You Are', composer: 'Jerome Kern', key: 'Ab', form: 'through', bars: 36,
     feel: 'Medium swing', tempoLo: 140, tempoHi: 190, tier: 5,

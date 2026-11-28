@@ -7,7 +7,11 @@ import TuneStatus, { groupByStage, STAGES } from '../components/TuneStatus.jsx';
 import { ACCENT } from '../lib/tool.js';
 import { stats, forecast, tuneIsReady, todayStr, recentAnswers, dayLabel, learnedTimeline, learnedThisMonth, gradeOf } from '../lib/srs.js';
 
-export default function ProgressTab({ tunes, byId, active, upNext, srs, skills, onGoTunes, onGoTune }) {
+// The time an answer was given, where it was recorded (answers saved before
+// times were kept have none): " 9:41 pm".
+const timeLabel = e => (e.t ? ` ${new Date(e.t).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}` : '');
+
+export default function ProgressTab({ tunes, byId, active, upNext, srs, skills, rules, onGoTunes, onGoTune }) {
   const today = todayStr();
   const s = useMemo(() => stats(srs, active, skills), [srs, active, skills]);
   const days = useMemo(() => forecast(srs, active, skills, 7, today), [srs, active, skills, today]);
@@ -15,12 +19,15 @@ export default function ProgressTab({ tunes, byId, active, upNext, srs, skills, 
   // Same grouping and order the Tunes tab's Mine list uses — one repertoire
   // should not appear in two different shapes depending on which tab you
   // reached it from.
-  const stages = useMemo(() => groupByStage(active, srs, skills, today), [active, srs, skills, today]);
+  const stages = useMemo(() => groupByStage(active, srs, skills, today, rules), [active, srs, skills, today, rules]);
   const planned = upNext.filter(id => !active.includes(id)).length;
-  const timeline = useMemo(() => learnedTimeline(srs, active, skills), [srs, active, skills]);
+  const timeline = useMemo(() => learnedTimeline(srs, active, skills, rules), [srs, active, skills, rules]);
   const thisMonth = learnedThisMonth(timeline, today);
   const [allLearned, setAllLearned] = useState(false);
-  const recent = useMemo(() => recentAnswers(srs, active, skills, 8), [srs, active, skills]);
+  // Newest first by the time of the answer; 8 to start, 20 more per tap.
+  const [recentN, setRecentN] = useState(8);
+  const recentAll = useMemo(() => recentAnswers(srs, active, skills, Infinity), [srs, active, skills]);
+  const recent = recentAll.slice(0, recentN);
   const skillLabel = useMemo(() => Object.fromEntries(skills.map(k => [k.id, k.label])), [skills]);
 
   if (active.length === 0) {
@@ -41,7 +48,7 @@ export default function ProgressTab({ tunes, byId, active, upNext, srs, skills, 
           <div style={{ fontSize: '13px', color: '#ccc' }}>tune{s.ready === 1 ? '' : 's'} you could call tonight</div>
         </div>
         <div style={{ fontSize: '11px', color: '#888', marginTop: '6px', lineHeight: 1.6 }}>
-          Every skill that counts for the tune solid — head, changes, form and solo unless you switched one off — each got right at least twice.
+          Every skill that counts for the tune solid — head, changes, form and solo unless you switched one off. A skill is solid once its gap reaches {rules?.solid ?? 14} days (Settings).
         </div>
         {readyTunes.length > 0 && (
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: '5px', marginTop: '10px' }}>
@@ -186,13 +193,19 @@ export default function ProgressTab({ tunes, byId, active, upNext, srs, skills, 
                   style={{ display: 'flex', alignItems: 'center', gap: '8px', background: '#0f0e17', border: '1px solid #242235', borderRadius: '9px', padding: '8px 9px', cursor: onGoTune ? 'pointer' : 'default', touchAction: 'manipulation' }}>
                   <div style={{ flex: 1, minWidth: 0 }}>
                     <div style={{ fontSize: '12.5px', fontWeight: 700, color: '#fff', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{t?.title || e.tuneId}</div>
-                    <div style={{ fontSize: '10px', color: '#777', marginTop: '1px' }}>{dayLabel(e.d, today)} · {skillLabel[e.skill]}</div>
+                    <div style={{ fontSize: '10px', color: '#777', marginTop: '1px' }}>{dayLabel(e.d, today)}{timeLabel(e)} · {skillLabel[e.skill]}</div>
                   </div>
                   <span style={{ fontSize: '12px', fontWeight: 700, color: GRADE_UI[gradeOf(e)].text }}>{gradeText(gradeOf(e))}</span>
                 </div>
               );
             })}
           </div>
+          {recentAll.length > recent.length && (
+            <button onClick={() => setRecentN(n => n + 20)}
+              style={{ ...btn(false), width: '100%', marginTop: '8px', minHeight: '44px', color: '#ddd' }}>
+              Show {Math.min(20, recentAll.length - recent.length)} more
+            </button>
+          )}
           <div style={{ fontSize: '10px', color: '#666', marginTop: '8px', lineHeight: 1.6 }}>
             Tap one to open the tune. Its History section is where an answer can be changed or deleted.
           </div>

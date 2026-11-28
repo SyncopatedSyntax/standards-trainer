@@ -46,13 +46,13 @@ Prefix **`js_`** (`lib/store.js`). Load-bearing twice: `ProgressBackup` exports
 by prefix, and the shell's `/backup` screen sweeps every key on the origin — so
 this app is covered by both with no extra wiring.
 
-- `data/tunes.js` → `CORE_TUNES` (44, facts only), `TIERS`, `SKILLS`.
+- `data/tunes.js` → `CORE_TUNES` (56, facts only), `TIERS`, `SKILLS`.
   Reference data, never written to. **Array order is the curriculum** — the
   verify script asserts tiers never go backwards. Each tune also carries
   `facts[]` and `guitar[]` — see *Facts and guitar notes* below.
 - `js_active` — tune ids taken on. A core tune is **inert until activated**, so
   browsing the path costs nothing and the queue can't open with 100 cards.
-- `js_srs` — SM-2 state keyed `` `${tuneId}.${skill}` ``, each card carrying its
+- `js_srs` — answers and schedule keyed `` `${tuneId}.${skill}` ``, each card carrying its
   own answer log (`hist`) — see *The answer history* below. There is no
   separate history key, so backup and sync carry it with no extra wiring.
 - `js_notes` — free text per tune (which recording, which iReal Pro chart, a
@@ -61,8 +61,13 @@ this app is covered by both with no extra wiring.
 - `js_next` — **Up next**: tune ids Zak plans to learn, in the order added.
   A list, not a schedule — nothing is created for them. Activating a tune
   removes it (`activate` in App).
-- `js_settings` — `{ maxGap }`, the refresher ceiling in days (`0` = none).
-  Absent reads as `DEFAULT_MAX_GAP` (60), and it is written only when changed.
+- `js_settings` — the review rules, `{ got, almost, shaky, solid, maxGap }`
+  (see *The rules* below). Absent reads as `DEFAULT_RULES`; a change saves
+  all five already made consistent (`normRules`), and Reset removes them.
+  Old installs hold only `{ maxGap }` from the refresher-ceiling setting,
+  which the rules read unchanged.
+- `js_tunesort` — the Tunes list's layout, `'group'` (stages / tiers) or
+  `'az'`. Read inside the component, never at module load.
 - `js_skills` — `{ tuneId: ['changes', 'form'] }`: the skills that count for a
   tune, stored **only for tunes where some are switched off** (back to all four
   removes the entry; dropping the tune removes it too). See *Which skills count
@@ -82,58 +87,77 @@ card. Do not "fix" this by eagerly writing four entries.
 
 ## Spaced repetition
 
-`lib/srs.js` — SM-2 as in the rest of the toolbox (Chord Trainer's, via
-Focused Chord Trainer), **with three answers instead of two** since November
-2026. A **card** here is one skill on one tune — the changes to a tune you
-play weekly stay solid while its head quietly comes due.
+`lib/srs.js`. A **card** is one skill on one tune — the changes to a tune you
+play weekly stay solid while its head quietly comes due. Three answers (Got
+it, Almost, Shaky), and since late November 2026 **not SM-2**: five numbers
+the user can see and change in Settings. The other trainers keep the
+two-answer SM-2 engine on purpose: drilling a chord or a shape really is
+flashcard-like.
 
-### Got it, Almost, Shaky
+### The rules
 
-Zak's call, after asking whether flashcard SM-2 suits learning tunes. With two
-answers, every imperfect run while learning a tune was a Shaky, so it came
-back every day; one fumble on a tune known for months threw it back to the
-start; and "solid" (two Got its in a row, with a first gap of one day) only
-meant two days running. So:
+Each skill has a **gap**: the days until it comes back. A new skill starts at a
+1-day gap, and each answer sets the next one (`updateSRS`; the table in its
+comment is the spec):
 
-- **The answers are the jam test** — could you play it at a jam tonight? Got
-  it = from memory, in time, through the form without stopping, at least at the
-  slow end of the tempo range. Almost = got through from memory, with slips.
-  Shaky = couldn't get through (needed the chart, stopped, got lost). The
-  Guide has a skill-by-skill version; Today and the tune page say it in a line.
-- **The schedule** (`updateSRS`; the table in its comment is the spec):
+| answer | next gap | default |
+|--------|----------|---------|
+| Got it | gap × `got`, at least gap + 1 | × 2.5 |
+| Almost | gap × `almost`, at least gap + 1, never above Got it | × 1.5 |
+| Shaky  | back to `shaky` days, never later than Almost | 1 day |
 
-  |        | while learning | once solid (3 Got its in a row) |
-  |--------|----------------|---------------------------------|
-  | Got it | 1 day, 6, then × ease (15, 38…) | keeps growing × ease |
-  | Almost | 2 days, +1 each time, up to 6; run unchanged, no ease change | half the gap it had, at least 3; stays solid |
-  | Shaky  | tomorrow; run restarts; **no ease change** | tomorrow; starts over; ease −0.2 |
+No gap passes `maxGap` (60; 0 = no limit). A skill is **solid** once its gap
+reaches `solid` days (14); a tune is learned when every counted skill is solid.
+With the defaults: Got it every time → 3, 8, 20, 50, 60 days, solid at the
+third answer (day 11); Almost every time → 2, 3, 5, 8, 12, 18, solid at the
+sixth (day 30). The Guide's example — Shaky, Shaky, Almost, Almost, Got it,
+Almost, Got it, Got it — is solid on day 27 and back on day 117.
 
-  Ease as SM-2: 2.5 start, +0.1 per Got it up to 2.5, floor 1.3. Only a Shaky
-  on a solid skill lowers it — shaky while learning is normal.
-- **Almost on a solid skill is cap-aware.** Above the refresher ceiling the gap
-  a tune actually had is the ceiling, not SM-2's 238 or 595 days; halving the
-  uncapped gap would have made Almost on a long-known tune do nothing visible.
-  So `gradeCard`/`replay`/edits take `cap` (App passes the setting via
-  `capRef`) and halve `min(interval, cap)`. This is the one place the ceiling
-  reaches the stored schedule; everything else still applies it on read.
-- `LEARNED_REPS = 3`. Tunes that counted as learned on two Got its moved back
-  to Learning until a third — expected, and told to Zak.
-- **Storage.** History entries are `{ d, g, ok }`: `g` is the answer, `ok`
-  (true only for Got it) is kept so a device still on the two-answer version
-  reads an Almost as a Shaky rather than not at all. Entries saved before have
-  only `ok` and read as Got it / Shaky (`gradeOf`). Cards carry `lastG` beside
-  `lastOk`; `lastGrade()` reads either. `true`/`false` are still accepted
-  wherever an answer is.
-- **Existing schedules are not migrated.** A card switches to the new rules
-  the next time it is answered or edited — its whole history is then replayed
-  under them (so a learning-phase Shaky stops costing ease). Nothing moves
-  before that.
-- The other trainers keep the two-answer engine on purpose: drilling a chord or
-  a shape really is flashcard-like.
+Why it replaced SM-2-with-an-Almost (Zak, November 2026):
+- **The bug he found.** Got it on a skill with no Got it in its current run
+  (new, after a Shaky, after only Almosts) used SM-2's first step — tomorrow —
+  while Almost waited 2–6 days. After Almost, Almost, Got it said 1 day and
+  Almost 4. verify.mjs now checks Shaky ≤ Almost ≤ Got it for every gap up to
+  400 days under a grid of rule settings, so it cannot come back.
+- **It needed perfection.** Almost never counted toward solid (only three Got
+  its in a row did), so a tune you always get through with slips could never be
+  learned. Zak: you do not need to be perfect to call a tune. Almost now moves
+  every skill forward, more slowly.
+- **It could not be shown or edited.** The hidden ease factor and "three in a
+  row" had no honest one-line explanation. Five numbers do: Settings lists
+  them, the Guide prints them (with worked examples from `rulesExample`), and
+  every answer button says what it will do.
 
-verify.mjs pins every rule against hand-worked numbers (not the engine's own
-output), including the Guide's learning example: Shaky, Shaky, Almost, Almost,
-Got it, Almost, Got it, Got it → solid on day 16, next review day 31.
+Details that matter:
+- **`normRules`** makes any stored or typed set consistent: each number in
+  range (`RULE_LIMITS`), Almost ≤ Got it, Shaky < longest gap, Shaky < Solid ≤
+  longest gap. Garbage falls back to the default. App saves the normalised
+  version, so Settings never shows one thing and schedules another.
+- **The buttons show the outcome** ("in 8 days", "tomorrow") via
+  `previewAnswer`, which *is* `gradeCard` without saving — the button cannot
+  disagree with the tap. verify pins that for 300 random cards.
+- **The schedule is the history replayed under the current rules, on read.**
+  `withRules(srs, rules)` (memoised in App) replays every card; grading and
+  history edits still go to the raw cards. So a Settings change moves every
+  tune at once, needs no migration, and never touches an answer. A card with no
+  listed answers (only a `base`) is judged by its gap, and its due day pulled
+  in to the longest gap (`capDue`). `learnedOn`/`tuneStage`/`learnedTimeline`
+  /`groupByStage` take the rules too — "learned" is a replay.
+- **Existing progress moved when this shipped**, once: every card's next date
+  was worked out again from its answers, and some tunes became learned because
+  their Almosts now count. Nothing stored was rewritten.
+- **The answers are the jam test**, not perfection. Got it = you could call it
+  tonight: through the form from memory, no stopping; small slips you play
+  through are fine. Almost = got through, but needed a peek, a restart or a
+  slower tempo. Shaky = couldn't get through. The Guide has a skill-by-skill
+  version.
+- **Storage.** History entries are `{ d, g, ok, t }`: `g` is the answer, `ok`
+  (true only for Got it) is kept so an old two-answer device reads an Almost
+  as a Shaky; `t` is when it was given (ms), for Recent answers. Entries saved
+  before have no `t` (and the oldest only `ok`, read as Got it / Shaky by
+  `gradeOf`). An edit keeps the entry's `t`; re-answering the same day
+  replaces it with a new one. Old cards still carry SM-2's `ef`/`reps`;
+  nothing reads them any more.
 
 **A day is the phone's own calendar day** — `todayStr()` reads the local
 date — and `addDays` does calendar arithmetic on the day strings in UTC (see
@@ -154,9 +178,9 @@ knows to light the chosen button.
 ### The answer history
 
 Zak asked to see past answers and to fix or delete them. So a card keeps
-`hist` — `[{ d: 'YYYY-MM-DD', g, ok }]`, at most one per day — and its schedule
-(`ef`, `interval`, `reps`, `nextDue`) is **never stored independently of it**:
-every change goes through `replay(base, hist, edits, cap)`, which folds the
+`hist` — `[{ d: 'YYYY-MM-DD', g, ok, t }]`, at most one per day — and its
+schedule (`interval`, `nextDue`, `solid`) is **never stored independently of
+it**: every change goes through `replay(base, hist, edits, rules)`, which folds the
 engine above over the log in date order, each answer dated its own day
 (`updateSRS` gained an `on` date for exactly this). Editing an old answer —
 result, day, or both — or deleting it therefore re-derives the schedule as if
@@ -203,7 +227,10 @@ editor (Got it/Almost/Shaky, a date input capped at today, Save, Delete — two 
 A confirmation line after each change reads the new next review back from the
 schedule. Progress has **Recent answers** across all tunes, read-only, tapping
 through to the tune — an answer is edited next to the other skills it is
-scheduled with, not from a list of strangers. A day string parses as UTC
+scheduled with, not from a list of strangers. It is newest first by the
+answer's time (`t`), not by day alone: sorting by day left a day's answers in
+the order the tunes were taken on, so after eight answers in a day a new one on
+a tune further down never appeared (Zak). It shows eight, then **Show 20 more**. A day string parses as UTC
 midnight, so `dayLabel()` formats it in UTC; formatting one in local time puts
 it on the previous day anywhere west of Greenwich. The Progress forecast's weekday letters
 had exactly that bug and now pass `timeZone: 'UTC'` too.
@@ -214,7 +241,7 @@ next review …" line with Undo; on Today the answered row turns into a line
 with the result, the next review and Undo (see Tabs).
 
 `tuneIsReady()` = all of the tune's skills (four, unless some are switched
-off) solid — `reps >= LEARNED_REPS` (3). That drives the
+off) solid — the gap has reached `rules.solid` (14 by default). That drives the
 Progress tab's headline number: how many tunes you could actually call tonight.
 
 ### Stages: learning, in repertoire, needs a refresher
@@ -283,22 +310,6 @@ rather than guessed (verify pins it), so such a tune reads "Not played yet"
 until its next answer. It deliberately ignores the refresher ceiling and the
 schedule: it is the honest measure of what is going stale.
 
-### The refresher ceiling
-
-SM-2 alone spaces a run of Got its 1, 6, 15, 38, 95, 238, 595 days apart: after
-seven, a tune is unseen for a year and a half — the opposite of "not
-forgetting". Settings caps the gap (1, 2, 3 or 6 months, or none; default 2).
-
-**Applied on read, never written.** A card's last answer is always
-`nextDue - interval`, so `capDue()` returns `nextDue` pulled back to last +
-cap. App builds the capped view once (`withMaxGap`, memoised) and passes it as
-`srs` to every screen; grading and history edits still go to the raw cards
-through `srsRef`. So the setting needs no migration, changes every card the
-moment it changes, leaves the stored schedule exactly as the engine made it,
-and can be switched off to get plain SM-2 back. Do not "simplify" this by
-clamping `interval` inside `updateSRS` — that would rewrite history on every
-answer and make the setting irreversible.
-
 ## Tabs
 
 - **Today** 🌅 — everything due, as **one card per tune with its due skills
@@ -314,14 +325,19 @@ answer and make the setting irreversible.
   which is also the feedback that the tap registered (the floating toast and
   the 500 ms double-tap lock went with the one-card layout: rows no longer swap
   under your finger). The tune title opens its page; the guitar tip (one per
-  tune, rotating daily) and your notes sit behind a tap.
+  tune, rotating daily) and your notes sit behind a tap. Each answer button
+  says when it would bring the skill back ("in 8 days"); so does the tune
+  page.
 - **Tunes** 🎵 — the repertoire. **Opens on Mine once anything is active or
   planned**; the core path is the right first screen exactly once. Mine is
   grouped by **stage** — Needs a refresher · Learning · Up next · In repertoire
   — each in `byAttention` order (due count, then soonest review); tier headings
   there would be chrome, not information. The header counts learned / learning
   / up next. Core and All stay grouped by tier, because there the
-  curriculum's shape *is* the point. Every taken-on tune's row says when it
+  curriculum's shape *is* the point. A **Stages/Tiers | A–Z** toggle beside
+  the filter pills swaps any of the three for one alphabetical list (a
+  leading "The" ignored, as fake-book indexes do), remembered in
+  `js_tunesort`. Every taken-on tune's row says when it
   was last played. Tune detail is pushed from here, not a tab; it carries the
   per-skill On/Off switches.
 
@@ -345,14 +361,20 @@ answer and make the setting irreversible.
   tune — App holds an `openTune` request that `TunesTab` consumes and clears.
   Then **Repertoire growth** (learned count, +N this month, every learned tune
   with its day), the skill breakdown, the 7-day forecast, and **Recent
-  answers** (the last eight across every tune, tapping through the same way).
+  answers** (newest first by time, eight then 20 more per tap, tapping through
+  the same way).
 - **Guide** 📖 — the four skills, the three stages (and that the app sits
-  beside iReal Pro / forScore), how reviews and the ceiling work, and a **jam
+  beside iReal Pro / forScore), how the reviews work — printed from the user's
+  current rules, with a worked first month — and a **jam
   mechanics** reference (calling, counting off, head–solos–head,
   comping behind a soloist, trading fours, endings, holding the form). Text
   only, deliberately not tracked: most of it is learn-once rather than per-tune,
   so scheduling it per tune would be noise.
-- **Settings** ⚙️ — the refresher ceiling, `ProgressBackup`, build stamp.
+- **Settings** ⚙️ — **How reviews are scheduled**: the five rules, each a
+  −/+ stepper with a field you can type into (2.25×, 45 days), quick picks
+  for the longest gap (1/2/3/6 months, No limit), a live "what that does"
+  example, and **Reset to defaults** (two taps; disabled when already on
+  them). Then `ProgressBackup` and the build stamp.
 
 ## The keyboard and the scroll container
 
@@ -437,6 +459,35 @@ calls:
 - **Flying Home** — the sextet's studio date is given as 2 October and as
   6 November 1939, so the fact names both.
 
+**The November 2026 additions** (twelve of Zak's picks: All Blues at the end
+of tier 1, How High the Moon at the end of tier 4, the other ten at the end of
+tier 3, easiest first) were researched the same way, through web search only —
+jazzstandards.com still does not resolve from these sessions. Zak gave no keys
+this time, so each is the published or fake-book key a source states. Two have
+uneven sections, now a `sections` field that verify checks against the bar
+count: **The Girl from Ipanema** AABA 8-8-16-8 = 40 (the sixteen-bar bridge is
+well sourced) and **Alone Together** AABA 14-14-8-8 = 44 (lead-sheet sites;
+the bridge's eight is the remainder). The weak calls:
+- **Ain't She Sweet** — AABA 32 rests on one AI-written encyclopedia page; E♭
+  is the 1927 edition's key (Musicnotes, IMSLP).
+- **Wrap Your Troubles in Dreams** — the AABA shape is jazzstandards.com's
+  analysis (seen through search); 32 bars is inferred. Crosby's number-four
+  chart peak is one source, and the fact says so.
+- **The Girl from Ipanema** — F is the fake-book key; the original record is
+  in D♭, and the fact says both.
+- **Just Friends** — G is Noah Baerman's analysis on jazzstandards.com; F is
+  also common.
+- **All Blues** — G is from lesson sites and Wikipedia's category, not a
+  primary source; the 6/8 twelve-bar form is Bill Evans's own liner note.
+- **How High the Moon** — ABAC 32 by one site, A-B1-A-B2 by jazzstandards.com:
+  the same shape labelled two ways.
+- **Well, You Needn't** — dated 1944 by most, 1947 by some (the fact says
+  "usually dated to 1944"); its bridge's chords are disputed, and the fact says
+  that too.
+- **Misty** — the lyric's date is given as 1955 and 1959; the fact names both.
+- **It Could Happen to You** — Jo Stafford's chart entry is dated July or
+  September 1944 depending on the source; the fact says only 1944.
+
 `verify.mjs` catches the mechanical failures only: both fields present, at
 least two entries each, nothing under 40 characters (a one-clause note is
 almost always an unfinished placeholder), and every tune having at least one
@@ -455,7 +506,7 @@ Each serves one of the three jobs; none duplicates iReal Pro or forScore.
 
 1. **One refresher per learned tune** instead of four: "play it through" →
    Got it, or Almost/Shaky + which skill slipped, and only that skill drops back.
-   At 44 tunes × 4 skills the queue is 176 cards; this is the fix for that, and
+   At 56 tunes × 4 skills the queue is 224 cards; this is the fix for that, and
    the biggest change on the list — discuss with Zak before building.
 2. **A link per tune into iReal Pro / forScore**, so a refresher is one tap
    from the chart. Check first whether either app opens a specific song by
