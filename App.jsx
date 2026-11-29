@@ -242,8 +242,18 @@ export default function App() {
       const top = vv ? vv.offsetTop : 0;
       const bottom = top + (vv ? vv.height : window.innerHeight);
       const M = 16;
-      if (r.bottom > bottom - M) scroller.scrollTop += r.bottom - bottom + M;
-      else if (r.top < top + M) scroller.scrollTop -= top + M - r.top;
+      if (r.bottom > bottom - M) scrollByScreen(scroller, el, r.bottom - bottom + M);
+      else if (r.top < top + M) scrollByScreen(scroller, el, -(top + M - r.top));
+    };
+    // Scroll the field by `px` screen pixels. With Large text the scroller is
+    // CSS-zoomed, and engines disagree on whether scrollTop counts screen
+    // pixels or the zoomed element's own (Chromium: own, so +100 moves 115).
+    // So scroll, measure how far the field actually moved, and correct.
+    const scrollByScreen = (scroller, el, px) => {
+      const top0 = el.getBoundingClientRect().top;
+      scroller.scrollTop += px;
+      const moved = top0 - el.getBoundingClientRect().top;
+      if (moved && Math.abs(moved - px) > 1) scroller.scrollTop += px * (px / moved) - px;
     };
     // The keyboard animates in, so measuring at focusin still sees the old
     // viewport; visualViewport's resize is the real signal.
@@ -274,7 +284,7 @@ export default function App() {
       <StandardsHeader />
       <TabBar toolKey={TOOL.key} accent={ACCENT} tabs={TABS} active={tab} onChange={goTab} />
 
-      <div ref={scrollRef} style={{ flex: 1, overflowY: 'auto', WebkitOverflowScrolling: 'touch', overscrollBehaviorY: 'none' }}>
+      <div ref={scrollRef} className="fw-zoom" style={{ flex: 1, overflowY: 'auto', WebkitOverflowScrolling: 'touch', overscrollBehaviorY: 'none' }}>
         <div style={{ paddingBottom: 'max(32px,env(safe-area-inset-bottom))' }}>
           {tab === 'today' && <TodayTab {...shared} onGrade={grade} onUngrade={ungrade} onGoTunes={() => goTab('tunes')} onGoTune={goTune} />}
           {tab === 'tunes' && <TunesTab {...shared} onActivate={activate} onDeactivate={deactivate} onSetNote={setNote} onToggleNext={toggleNext} onAddTune={addTune} onRemoveCustom={removeCustom} onGrade={grade} onUngrade={ungrade} onEditAnswer={editAns} onDeleteAnswer={deleteAns} onClearEarlier={clearEarly} onSetTuneSkill={setTuneSkill} scrollRef={scrollRef} openId={openTune} onOpened={clearOpenTune} />}

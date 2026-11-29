@@ -374,7 +374,8 @@ schedule: it is the honest measure of what is going stale.
   −/+ stepper with a field you can type into (2.25×, 45 days), quick picks
   for the longest gap (1/2/3/6 months, No limit), a live "what that does"
   example, and **Reset to defaults** (two taps; disabled when already on
-  them). Then `ProgressBackup` and the build stamp.
+  them). The ☕ banner sits above it (the toolbox's standard order); text
+  size, `ProgressBackup` and About (build stamp, Update) follow.
 
 ## The keyboard and the scroll container
 
@@ -383,7 +384,8 @@ repo's CLAUDE.md for the full explanation. In short: the app is a fixed `100dvh`
 column with its own scroller, `dvh` does not shrink for the keyboard, and the
 container is already at max `scrollTop` — so `apply()` pads the scroller by the
 keyboard's overlap *first*, then scrolls the field into that room. The window
-scroll lock stands down while a field is focused.
+scroll lock stands down while a field is focused. With Large text the scroller
+is zoomed, so the scroll goes through `scrollByScreen()` (see Focused's note).
 
 It matters most for the notes textarea, the search field and the history's
 date input. (The chart grid's floating chord keypad, and the

@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
-import { ProgressBackup } from '@fretworks/design';
+import { ProgressBackup, SupportBanner, TextSizeSetting, AboutCard } from '@fretworks/design';
 import { btn, panel, labelCss, GRADE_UI } from '../components/ui.jsx';
-import { TOOL } from '../lib/tool.js';
+import { TOOL, ACCENT } from '../lib/tool.js';
 import { PREFIX } from '../lib/store.js';
 import { DEFAULT_RULES, RULE_LIMITS, sameRules, rulesExample } from '../lib/srs.js';
 
@@ -89,6 +89,8 @@ export default function SettingsTab({ rules, onSetRules, onResetRules }) {
   const set = k => v => onSetRules({ [k]: v });
   return (
     <div style={{ padding: '14px', maxWidth: '560px', margin: '0 auto' }}>
+      <SupportBanner />
+
       <div style={{ ...panel, marginBottom: '12px' }}>
         <div style={labelCss}>How reviews are scheduled</div>
         <div style={{ fontSize: '12.5px', color: '#c9c5da', lineHeight: 1.55, marginBottom: '4px' }}>
@@ -142,6 +144,8 @@ export default function SettingsTab({ rules, onSetRules, onResetRules }) {
         </div>
       </div>
 
+      <TextSizeSetting accent={ACCENT} ink="#1a1033" />
+
       <div style={{ ...panel, marginBottom: '12px' }}>
         <div style={labelCss}>Backup</div>
         <ProgressBackup toolKey={TOOL.key} prefix={PREFIX} />
@@ -152,13 +156,7 @@ export default function SettingsTab({ rules, onSetRules, onResetRules }) {
         </div>
       </div>
 
-      <div style={{ ...panel }}>
-        <div style={labelCss}>Build</div>
-        <div style={{ fontSize: '11px', color: '#888', fontFamily: 'var(--font-mono)' }}>{__BUILD_ID__}</div>
-        <div style={{ fontSize: '10px', color: '#666', marginTop: '8px', lineHeight: 1.6 }}>
-          If this looks old after an update, use <b>↻ Update app</b> in the menu.
-        </div>
-      </div>
+      <AboutCard buildId={typeof __BUILD_ID__ !== 'undefined' ? __BUILD_ID__ : 'dev'} accent={ACCENT} ink="#1a1033" />
     </div>
   );
 }
