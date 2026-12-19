@@ -12,7 +12,7 @@
 import { readFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { CORE_TUNES, TIERS, SKILLS, LETTER_FORMS } from '../data/tunes.js';
-import { gradeCard, ungradeCard, gradedToday, updateSRS, todayStr, addDays, editAnswer, deleteAnswer, historyOf, tuneHistory, recentAnswers, hasUnloggedPast, earlierAnswers, clearEarlier, isSkillSolid, cardId, learnedOn, tuneStage, capDue, withRules, viewCard, previewAnswer, normRules, sameRules, rulesExample, DEFAULT_RULES, learnedTimeline, learnedThisMonth, withTuneSkills, tuneSkills, dueCards, tuneStatus, tuneIsReady, stats, forecast, lastPlayed, agoLabel, gradeOf, GRADES, lastGrade } from '../lib/srs.js';
+import { gradeCard, ungradeCard, gradedToday, updateSRS, todayStr, addDays, editAnswer, deleteAnswer, historyOf, tuneHistory, recentAnswers, hasUnloggedPast, earlierAnswers, clearEarlier, isSkillSolid, cardId, learnedOn, tuneStage, capDue, withRules, viewCard, previewAnswer, normRules, sameRules, rulesExample, DEFAULT_RULES, learnedTimeline, learnedThisMonth, withTuneSkills, tuneSkills, dueCards, tuneStatus, tuneIsReady, stats, forecast, lastPlayed, agoLabel, gradeOf, GRADES, lastGrade , shakyChoices, maxShakyDays } from '../lib/srs.js';
 import { chartText, migrateCharts } from '../lib/migrate.js';
 
 let failures = 0;
@@ -208,6 +208,63 @@ check('Shaky: back to a day from anywhere, then it climbs again', () => {
   same(walk(['shaky', 'shaky', 'shaky', 'got']).gaps, [1, 1, 1, 3], 'shaky ×3 then got');
 });
 
+check('Shaky asks how many days: the pick becomes the gap, and never makes a skill solid', () => {
+  // The choices: a spread under Solid, with the suggestion and the top one.
+  same(shakyChoices(), [1, 2, 3, 5, 7, 10, 13], 'the choices with the defaults');
+  if (maxShakyDays() !== 13) fail('the top choice is one under Solid (14)');
+  const grid = [DEFAULT_RULES, { shaky: 4, solid: 10 }, { solid: 2 }, { shaky: 6, solid: 45, maxGap: 90 }, { solid: 200, maxGap: 0 }, { got: 2, almost: 1.2, shaky: 2, solid: 10, maxGap: 30 }];
+  for (const R of grid) {
+    const N = normRules(R), ch = shakyChoices(R);
+    if (!ch.includes(N.shaky)) fail(`${JSON.stringify(R)}: the suggestion ${N.shaky} is not offered`);
+    if (ch[ch.length - 1] !== N.solid - 1 || ch.some(n => n < 1 || n >= N.solid)) fail(`${JSON.stringify(R)}: choices ${ch} must run up to ${N.solid - 1}, one under Solid`);
+    if (ch.join() !== [...new Set(ch)].sort((a, b) => a - b).join()) fail(`${JSON.stringify(R)}: choices out of order or repeated`);
+    for (let gap = 1; gap <= 400; gap += gap < 30 ? 1 : 17) for (let pick = 1; pick <= N.solid + 5; pick += pick < 20 ? 1 : 9) {
+      const u = updateSRS({ interval: gap }, 'shaky', D0, R, pick);
+      const want = Math.min(N.solid - 1, pick);
+      if (u.interval !== want || u.nextDue !== addDays(D0, want)) fail(`${JSON.stringify(R)} gap ${gap}, pick ${pick}: ${u.interval} days, expected ${want}`);
+      if (u.solid) fail(`${JSON.stringify(R)} gap ${gap}, pick ${pick}: a Shaky made the skill solid`);
+    }
+    // No pick: exactly the suggestion rule, as before.
+    for (let gap = 1; gap <= 60; gap++) {
+      const a = updateSRS({ interval: gap }, 'shaky', D0, R), b = updateSRS({ interval: gap }, 'shaky', D0, R, undefined);
+      if (a.interval !== b.interval) fail('no pick must be the suggestion');
+      for (const bad of [0, -3, NaN, Infinity, '5', null]) if (updateSRS({ interval: gap }, 'shaky', D0, R, bad).interval !== a.interval) fail(`a nonsense pick (${bad}) must fall back to the suggestion`);
+    }
+  }
+  // Saved on the answer, and the next answer grows from it.
+  let c = gradeCard(undefined, 'shaky', D0, DEFAULT_RULES, 111, 5);
+  if (c.interval !== 5 || c.nextDue !== addDays(D0, 5) || c.hist[0].days !== 5) fail(`Shaky, 5 days: ${c.interval}d, entry ${JSON.stringify(c.hist[0])}`);
+  same(walk(['got', 'got']).gaps, [3, 8], 'reference');
+  const g5 = gradeCard(c, 'got', addDays(D0, 5));
+  if (g5.interval !== 13) fail(`Got it after a 5-day Shaky: ${g5.interval} days, expected 13 (5 × 2.5)`);
+  if (gradeCard(c, 'almost', addDays(D0, 5)).interval !== 8) fail('Almost after a 5-day Shaky should be 8 (5 × 1.5)');
+  if (gradeCard(undefined, 'got', D0, DEFAULT_RULES, 1, 7).hist[0].days !== undefined) fail('only a Shaky keeps a pick');
+  if (gradeCard(undefined, 'shaky', D0, DEFAULT_RULES, 1, 2.6).hist[0].days !== 3) fail('a pick is a whole number of days');
+  // Re-answering the same day replaces the pick; the preview agrees with the tap.
+  const again = gradeCard(c, 'shaky', D0, DEFAULT_RULES, 222, 2);
+  if (again.hist.length !== 1 || again.interval !== 2) fail('picking again the same day replaces the answer');
+  for (let pick = 1; pick <= 16; pick++) {
+    const p = previewAnswer(c, 'shaky', addDays(D0, 3), DEFAULT_RULES, pick), t = gradeCard(c, 'shaky', addDays(D0, 3), DEFAULT_RULES, 9, pick);
+    if (p.interval !== t.interval || p.nextDue !== t.nextDue) fail(`preview of a ${pick}-day pick disagrees with the tap`);
+  }
+  // Editing: a move keeps the pick, null goes back to the suggestion, a new one replaces it.
+  const today = addDays(D0, 2);
+  const moved = editAnswer(c, D0, { d: addDays(D0, -1) }, today);
+  if (moved.hist[0].days !== 5 || moved.interval !== 5) fail('moving a Shaky keeps its pick');
+  const back = editAnswer(c, D0, { days: null }, today);
+  if (back.hist[0].days !== undefined || back.interval !== 1) fail('days: null goes back to the suggestion');
+  if (editAnswer(c, D0, { days: 9 }, today).interval !== 9) fail('a new pick replaces the old');
+  if (editAnswer(c, D0, { g: 'got' }, today).hist[0].days !== undefined) fail('turning a Shaky into Got it drops the pick');
+  if (editAnswer(gradeCard(undefined, 'got', D0), D0, { g: 'shaky' }, today).interval !== 1) fail('Got it turned into Shaky, no pick: the suggestion');
+  if (editAnswer(gradeCard(undefined, 'got', D0), D0, { g: 'shaky', days: 4 }, today).interval !== 4) fail('Got it turned into Shaky with a pick');
+  // A pick is stored as given and clamped by whatever rules apply now.
+  const long = gradeCard(undefined, 'shaky', D0, { solid: 30 }, 1, 20);
+  if (long.interval !== 20 || long.hist[0].days !== 20) fail('20 days under Solid 30');
+  const view = withRules({ x: long }, DEFAULT_RULES).x;
+  if (view.interval !== 13 || view.solid) fail(`the same pick under Solid 14: ${view.interval} days, solid ${view.solid}`);
+  if (withRules({ x: long }, { solid: 30 }).x.interval !== 20) fail('and back to 20 under Solid 30');
+});
+
 check('the reported bug: Almost is never further out than Got it, from any gap, under any rules', () => {
   // What Zak saw: a skill with Almosts behind it came back TOMORROW on Got it.
   const after = s => { const c = walk(s).c; return ['got', 'almost', 'shaky'].map(g => previewAnswer(c, g, addDays(D0, 400)).interval); };
@@ -291,24 +348,29 @@ console.log('\nlib/srs.js — answer history');
 // each answer dated its own day. The app's card must always equal this for
 // whatever log it shows — that is the whole promise of the History list.
 const fold = (log, base = null, rules = DEFAULT_RULES) => [...log].sort((a, b) => a.d.localeCompare(b.d))
-  .reduce((st, e) => ({ ...st, ...updateSRS(st, gradeOf(e), e.d, rules) }), base);
+  .reduce((st, e) => ({ ...st, ...updateSRS(st, gradeOf(e), e.d, rules, e.days) }), base);
 const SCHED = ['interval', 'nextDue', 'solid'];
 const sameSched = (got, want, what) => { for (const k of SCHED) if (got?.[k] !== want?.[k]) fail(`${what}: ${k} ${got?.[k]}, expected ${want?.[k]}`); };
 // Deterministic pseudo-random sequences, so a failure reproduces.
 let seed = 7;
-const rnd = n => { seed = (seed * 1103515245 + 12345) & 0x7fffffff; return seed % n; };
+// The high bits: this generator's low bits repeat in a short cycle, and taking
+// `seed % n` meant a pick from four never landed on the fourth — the random
+// runs below held no Shaky at all until December 2026.
+const rnd = n => { seed = (seed * 1103515245 + 12345) & 0x7fffffff; return (seed >>> 16) % n; };
 const T0 = '2026-03-01';
 // A run of answers on random days, some days answered twice (a change of mind):
-// half Got it, a quarter each Almost and Shaky.
+// half Got it, a quarter each Almost and Shaky — and half the Shakys with a
+// picked number of days (some past the top choice, which the engine clamps).
 function run() {
   let card, day = T0, len = 2 + rnd(12);
   const log = new Map();
   for (let i = 0; i < len; i++) {
     if (rnd(3)) day = addDays(day, 1 + rnd(9));
     const g = ['got', 'got', 'almost', 'shaky'][rnd(4)];
-    card = gradeCard(card, g, day); log.set(day, g);
+    const pick = g === 'shaky' && rnd(2) ? 1 + rnd(18) : undefined;
+    card = gradeCard(card, g, day, undefined, undefined, pick); log.set(day, pick ? { g, days: pick } : { g });
   }
-  return { card, log: [...log].map(([d, g]) => ({ d, g })), day };
+  return { card, log: [...log].map(([d, e]) => ({ d, ...e })), day };
 }
 // A different answer from the one given.
 const other = g => GRADES.filter(x => x !== g)[rnd(2)];
@@ -364,7 +426,7 @@ check('editing or deleting any answer re-derives the schedule from scratch', () 
     let to = addDays(at.d, -(1 + rnd(5)));
     while (log.some(e => e.d === to)) to = addDays(to, -1);
     const moved = editAnswer(card, at.d, { g: at.g, d: to }, day);
-    sameSched(moved, fold([...log.filter(e => e.d !== at.d), { d: to, g: at.g }]), `run ${i} move`);
+    sameSched(moved, fold([...log.filter(e => e.d !== at.d), { ...at, d: to }]), `run ${i} move (a Shaky keeps its pick)`);
     const gone = deleteAnswer(card, at.d);
     const rest = log.filter(e => e.d !== at.d);
     if (!rest.length) { if (gone !== null) fail(`run ${i}: deleting the only answer should leave no card`); continue; }
@@ -434,7 +496,7 @@ check('earlier answers can be cleared, leaving only the listed ones', () => {
   if (clearEarlier(legacy) !== null) fail('clearing a card with nothing listed should leave no card — not started');
   for (let i = 0; i < 200; i++) {
     const log = run().log;
-    const card = log.reduce((c, e) => gradeCard(c, e.g, e.d), { ...legacy, seen: 3 });
+    const card = log.reduce((c, e) => gradeCard(c, e.g, e.d, undefined, undefined, e.days), { ...legacy, seen: 3 });
     const cleared = clearEarlier(card);
     sameSched(cleared, fold(log), `run ${i} clear`);
     if (hasUnloggedPast(cleared)) fail(`run ${i}: still has an unlogged past`);

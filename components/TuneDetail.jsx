@@ -6,9 +6,10 @@
 import { useState } from 'react';
 import { btn, panel, labelCss, TextArea, GRADE_UI, AnswerLabel, answerBtnInner } from './ui.jsx';
 import AnswerHistory from './AnswerHistory.jsx';
+import ShakyPicker from './ShakyPicker.jsx';
 import { StageBadge, UP_NEXT } from './TuneStatus.jsx';
 import { ACCENT } from '../lib/tool.js';
-import { cardId, isSkillSolid, todayStr, tuneStage, learnedOn, relativeDay, gradedToday, lastGrade, GRADES, dayLabel, tuneSkills, lastPlayed, agoLabel, previewAnswer } from '../lib/srs.js';
+import { cardId, isSkillSolid, todayStr, tuneStage, learnedOn, relativeDay, gradedToday, lastGrade, GRADES, dayLabel, tuneSkills, lastPlayed, agoLabel, previewAnswer, historyOf } from '../lib/srs.js';
 
 export default function TuneDetail({ tune, active, upNext, srs, notes, skills, rules, onBack, onActivate, onDeactivate, onSetNote, onToggleNext, onGrade, onUngrade, onEditAnswer, onDeleteAnswer, onClearEarlier, onSetTuneSkill, onRemoveCustom }) {
   const today = todayStr();
@@ -20,6 +21,7 @@ export default function TuneDetail({ tune, active, upNext, srs, notes, skills, r
   const played = isActive ? lastPlayed(srs, tune.id, skills) : null;
   const counted = new Set(tuneSkills(skills, tune.id).map(s => s.id));
   const [confirmDrop, setConfirmDrop] = useState(false);
+  const [askingShaky, setAskingShaky] = useState(null);   // the skill whose Shaky is asking how many days
 
   const fact = (k, v) => (
     <div style={{ display: 'flex', justifyContent: 'space-between', gap: '10px', fontSize: '12px', padding: '3px 0' }}>
@@ -147,15 +149,21 @@ export default function TuneDetail({ tune, active, upNext, srs, notes, skills, r
                     {toggle}
                   </div>
                   <div style={{ fontSize: '11px', color: '#888', margin: '4px 0 7px', lineHeight: 1.5 }}>{s.blurb}</div>
+                  {askingShaky === s.id ? (
+                    <ShakyPicker rules={rules}
+                      selected={chosen === 'shaky' ? historyOf(card).hist.find(e => e.d === today)?.days ?? null : null}
+                      onPick={n => { setAskingShaky(null); onGrade(id, 'shaky', n); }} onCancel={() => setAskingShaky(null)} />
+                  ) : (
                   <div style={{ display: 'flex', gap: '6px' }}>
                     {GRADES.map(g => (
-                      <button key={g} onClick={() => onGrade(id, g)} aria-pressed={chosen === g} style={pick(g)}>
+                      <button key={g} onClick={() => (g === 'shaky' ? setAskingShaky(s.id) : onGrade(id, g))} aria-pressed={chosen === g} style={pick(g)}>
                         <AnswerLabel label={chosen === g ? `✓ ${GRADE_UI[g].label}` : GRADE_UI[g].label}
-                          when={relativeDay(previewAnswer(card, g, today, rules).nextDue, today)} />
+                          when={g === 'shaky' ? (chosen === 'shaky' ? relativeDay(card.nextDue, today) : 'you pick') : relativeDay(previewAnswer(card, g, today, rules).nextDue, today)} />
                       </button>
                     ))}
                   </div>
-                  {done && (
+                  )}
+                  {done && askingShaky !== s.id && (
                     <div key={chosen} className="st-pop" role="status" style={{ display: 'flex', alignItems: 'center', gap: '8px', marginTop: '7px', fontSize: '11px', color: '#aaa', lineHeight: 1.5 }}>
                       <span style={{ flex: 1 }}>
                         <b style={{ color: GRADE_UI[chosen].text }}>Saved for today</b> — next review {relativeDay(card.nextDue, today)}. Tap another button to change it.
@@ -170,7 +178,7 @@ export default function TuneDetail({ tune, active, upNext, srs, notes, skills, r
         </div>
       )}
 
-      {isActive && <AnswerHistory tune={tune} srs={srs} skills={skills} today={today} onEdit={onEditAnswer} onDelete={onDeleteAnswer} onClearEarlier={onClearEarlier} />}
+      {isActive && <AnswerHistory tune={tune} srs={srs} skills={skills} today={today} rules={rules} onEdit={onEditAnswer} onDelete={onDeleteAnswer} onClearEarlier={onClearEarlier} />}
 
       <div style={{ ...panel, marginBottom: '12px' }}>
         <TextArea label="Notes" value={notes[tune.id] || ''} onChange={v => onSetNote(tune.id, v)}

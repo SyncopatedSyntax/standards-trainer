@@ -159,8 +159,8 @@ export default function App() {
     if (card) s[id] = card; else delete s[id];
     setSrs(s); write(K_SRS, s);
   }, []);
-  // `answer` is 'got' | 'almost' | 'shaky'.
-  const grade = useCallback((id, answer) => putCard(id, gradeCard(srsRef.current[id], answer, undefined, rulesRef.current)), [putCard]);
+  // `answer` is 'got' | 'almost' | 'shaky'; `pick` is a Shaky's chosen days.
+  const grade = useCallback((id, answer, pick) => putCard(id, gradeCard(srsRef.current[id], answer, undefined, rulesRef.current, undefined, pick)), [putCard]);
   const ungrade = useCallback(id => putCard(id, ungradeCard(srsRef.current[id], undefined, rulesRef.current)), [putCard]);
   const editAns = useCallback((id, date, change) => putCard(id, editAnswer(srsRef.current[id], date, change, undefined, rulesRef.current)), [putCard]);
   const deleteAns = useCallback((id, date) => putCard(id, deleteAnswer(srsRef.current[id], date, rulesRef.current)), [putCard]);

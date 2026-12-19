@@ -7,6 +7,7 @@
 
 import { useState } from 'react';
 import { btn, panel, labelCss, GRADE_UI, gradeText } from './ui.jsx';
+import ShakyPicker from './ShakyPicker.jsx';
 import { ACCENT } from '../lib/tool.js';
 import { historyOf, tuneHistory, earlierAnswers, relativeDay, dayLabel, gradeOf, GRADES } from '../lib/srs.js';
 
@@ -15,8 +16,10 @@ const small = { ...btn(false), minHeight: '40px', padding: '6px 12px', color: '#
 
 // The open entry. `taken` is the other days this skill already has an answer
 // on, so moving the date onto one can be flagged before Save replaces it.
-function Editor({ entry, skillLabel, taken, today, onSave, onDelete, onCancel }) {
+function Editor({ entry, skillLabel, taken, today, rules, onSave, onDelete, onCancel }) {
   const [g, setG] = useState(gradeOf(entry));
+  // A Shaky's picked days; null = the suggestion (answers from before picking).
+  const [days, setDays] = useState(entry.days ?? null);
   const [d, setD] = useState(entry.d);
   const [confirm, setConfirm] = useState(false);
   const isDate = /^\d{4}-\d{2}-\d{2}$/.test(d);
@@ -34,6 +37,12 @@ function Editor({ entry, skillLabel, taken, today, onSave, onDelete, onCancel })
           <button key={val} onClick={() => setG(val)} aria-pressed={g === val} style={pick(val)}>{GRADE_UI[val].label}</button>
         ))}
       </div>
+      {g === 'shaky' && (
+        <div style={{ marginTop: '9px' }}>
+          <div style={{ ...labelCss, marginBottom: '5px' }}>Back in how many days</div>
+          <ShakyPicker rules={rules} selected={days} onPick={setDays} title={false} />
+        </div>
+      )}
       <label style={{ display: 'block', marginTop: '9px' }}>
         <span style={{ ...labelCss, display: 'block', marginBottom: '4px' }}>Day</span>
         <input type="date" value={d} max={today} onChange={e => setD(e.target.value)}
@@ -46,7 +55,7 @@ function Editor({ entry, skillLabel, taken, today, onSave, onDelete, onCancel })
         </div>
       )}
       <div style={{ display: 'flex', gap: '6px', marginTop: '10px' }}>
-        <button onClick={() => onSave({ g, d })} disabled={!isDate || future}
+        <button onClick={() => onSave({ g, d, days: g === 'shaky' ? days : undefined })} disabled={!isDate || future}
           style={{ ...btn(true), flex: 1, minHeight: '40px', opacity: !isDate || future ? 0.4 : 1 }}>Save</button>
         <button onClick={onCancel} style={small}>Cancel</button>
       </div>
@@ -87,7 +96,7 @@ function EarlierEditor({ skillLabel, listed, onClear, onCancel }) {
   );
 }
 
-export default function AnswerHistory({ tune, srs, skills, today, onEdit, onDelete, onClearEarlier }) {
+export default function AnswerHistory({ tune, srs, skills, today, rules, onEdit, onDelete, onClearEarlier }) {
   const [editing, setEditing] = useState(null);   // `${cardId}|${day}`
   const [all, setAll] = useState(false);
   const [done, setDone] = useState(null);         // the last change, for the line that confirms it
@@ -130,11 +139,12 @@ export default function AnswerHistory({ tune, srs, skills, today, onEdit, onDele
                 if (editing === k) {
                   const taken = new Set(historyOf(srs[e.id]).hist.map(x => x.d).filter(x => x !== e.d));
                   return (
-                    <Editor key={k} entry={e} skillLabel={label[e.skill]} taken={taken} today={today}
+                    <Editor key={k} entry={e} skillLabel={label[e.skill]} taken={taken} today={today} rules={rules}
                       onCancel={() => setEditing(null)}
-                      onSave={({ g, d }) => {
-                        if (g === gradeOf(e) && d === e.d) { setEditing(null); return; }   // nothing changed: do not count an edit
-                        onEdit(e.id, e.d, { g, d });
+                      onSave={({ g, d, days }) => {
+                        // nothing changed: do not count an edit
+                        if (g === gradeOf(e) && d === e.d && (g !== 'shaky' || (days ?? null) === (e.days ?? null))) { setEditing(null); return; }
+                        onEdit(e.id, e.d, g === 'shaky' ? { g, d, days } : { g, d });
                         finish(e, 'Saved');
                       }}
                       onDelete={() => { onDelete(e.id, e.d); finish(e, 'Deleted'); }} />
@@ -143,7 +153,9 @@ export default function AnswerHistory({ tune, srs, skills, today, onEdit, onDele
                 return (
                   <div key={k} style={{ display: 'flex', alignItems: 'center', gap: '8px', padding: '2px 0' }}>
                     <span style={{ flex: 1, fontSize: '12.5px', color: '#ddd', fontWeight: 700 }}>{label[e.skill]}</span>
-                    <span style={{ fontSize: '12px', color: GRADE_UI[gradeOf(e)].text, fontWeight: 700 }}>{gradeText(gradeOf(e))}</span>
+                    <span style={{ fontSize: '12px', color: GRADE_UI[gradeOf(e)].text, fontWeight: 700 }}>
+                      {gradeText(gradeOf(e))}{gradeOf(e) === 'shaky' && e.days ? <span style={{ fontWeight: 600, opacity: 0.85 }}> · {e.days === 1 ? '1 day' : `${e.days} days`}</span> : null}
+                    </span>
                     <button onClick={() => { setEditing(k); setDone(null); }} style={small}>Edit</button>
                   </div>
                 );

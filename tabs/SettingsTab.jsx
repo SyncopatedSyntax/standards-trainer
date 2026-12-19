@@ -3,7 +3,7 @@ import { ProgressBackup, SupportBanner, TextSizeSetting, AboutCard } from '@fret
 import { btn, panel, labelCss, GRADE_UI } from '../components/ui.jsx';
 import { TOOL, ACCENT } from '../lib/tool.js';
 import { PREFIX } from '../lib/store.js';
-import { DEFAULT_RULES, RULE_LIMITS, sameRules, rulesExample } from '../lib/srs.js';
+import { DEFAULT_RULES, RULE_LIMITS, sameRules, rulesExample, maxShakyDays } from '../lib/srs.js';
 
 // The review rules, written out and editable (lib/srs.js RULES). Zak asked to
 // see the logic behind each answer and to change it, with a way back to the
@@ -77,7 +77,7 @@ function Example({ rules }) {
       <div style={{ ...labelCss, marginBottom: '8px' }}>What that does</div>
       {line('got', 'Got it every time')}
       {line('almost', 'Almost every time')}
-      <div><b style={{ color: GRADE_UI.shaky.text }}>Shaky</b> — back in {days(rules.shaky)}, then it climbs again from there.</div>
+      <div><b style={{ color: GRADE_UI.shaky.text }}>Shaky</b> — back in the days you pick ({days(rules.shaky)} suggested, up to {maxShakyDays(rules)}), then it climbs again from there.</div>
     </div>
   );
 }
@@ -104,8 +104,8 @@ export default function SettingsTab({ rules, onSetRules, onResetRules }) {
         <Row title="Almost" colour={GRADE_UI.almost.text} note={`the gap × ${rules.almost} · never more than Got it`}>
           <Stepper label="Almost multiplier" value={rules.almost} onChange={set('almost')} step={0.1} decimals={2} min={L.almost[0]} max={rules.got} prefix="×" />
         </Row>
-        <Row title="Shaky" colour={GRADE_UI.shaky.text} note={`back to ${days(rules.shaky)} — never later than Almost`}>
-          <Stepper label="Shaky gap in days" value={rules.shaky} onChange={set('shaky')} step={1} min={L.shaky[0]} max={Math.min(L.shaky[1], (rules.maxGap || Infinity) - 1)} suffix="d" />
+        <Row title="Shaky" colour={GRADE_UI.shaky.text} note={`asks how many days each time — this is the suggestion it lights, ${days(rules.shaky)}. Choices go up to ${days(maxShakyDays(rules))}, one under Solid.`}>
+          <Stepper label="Suggested Shaky gap in days" value={rules.shaky} onChange={set('shaky')} step={1} min={L.shaky[0]} max={Math.min(L.shaky[1], (rules.maxGap || Infinity) - 1)} suffix="d" />
         </Row>
         <Row title="Solid" note={`once a skill’s gap reaches ${days(rules.solid)}. A tune is learned when every skill that counts for it is solid.`}>
           <Stepper label="Solid from, in days" value={rules.solid} onChange={set('solid')} step={1} min={Math.max(L.solid[0], rules.shaky + 1)} max={rules.maxGap || L.solid[1]} suffix="d" />
@@ -138,7 +138,7 @@ export default function SettingsTab({ rules, onSetRules, onResetRules }) {
           {isDefault ? 'Using the defaults' : confirmReset ? 'Tap again to reset all five' : '↺ Reset to defaults'}
         </button>
         <div style={{ fontSize: '11.5px', color: '#9a96b0', marginTop: '8px', lineHeight: 1.55 }}>
-          Defaults: Got it × {DEFAULT_RULES.got}, Almost × {DEFAULT_RULES.almost}, Shaky back to {days(DEFAULT_RULES.shaky)},
+          Defaults: Got it × {DEFAULT_RULES.got}, Almost × {DEFAULT_RULES.almost}, Shaky suggests {days(DEFAULT_RULES.shaky)},
           solid at {DEFAULT_RULES.solid} days, longest gap {DEFAULT_RULES.maxGap} days.
           Changes apply to every tune straight away. Your answers are never changed — only when things come back.
         </div>

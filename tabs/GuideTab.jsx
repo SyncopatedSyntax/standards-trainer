@@ -116,8 +116,10 @@ export default function GuideTab({ rules = DEFAULT_RULES }) {
         <Item term="Almost" color={GRADE_UI.almost.text}>the gap × {rules.almost} — still forward,
           just more slowly, and never further out than Got it would have been. Every time:
           {' '}{rulesExample('almost', rules, 6).gaps.join(', ')} days.</Item>
-        <Item term="Shaky" color={GRADE_UI.shaky.text}>back in {rules.shaky === 1 ? 'a day' : `${rules.shaky} days`},
-          and it climbs again from there.</Item>
+        <Item term="Shaky" color={GRADE_UI.shaky.text}>the app asks how many days until it comes
+          back — your call on how bad it was. {rules.shaky === 1 ? 'A day' : `${rules.shaky} days`} is
+          lit as the usual; you can pick up to {rules.solid - 1}, one under solid, so a Shaky never
+          counts as solid. That becomes the gap, and it climbs again from there.</Item>
         <p style={{ margin: '0 0 10px' }}>
           Got it and Almost always add at least a day. A skill is <b style={{ color: ACCENT }}>solid</b> once
           its gap reaches {rules.solid} days, so Almosts get you there too — a tune you always

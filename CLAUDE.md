@@ -104,7 +104,7 @@ comment is the spec):
 |--------|----------|---------|
 | Got it | gap × `got`, at least gap + 1 | × 2.5 |
 | Almost | gap × `almost`, at least gap + 1, never above Got it | × 1.5 |
-| Shaky  | back to `shaky` days, never later than Almost | 1 day |
+| Shaky  | **the days you pick** (1 to Solid − 1); with no pick, `shaky` days, never later than Almost | 1 day suggested |
 
 No gap passes `maxGap` (60; 0 = no limit). A skill is **solid** once its gap
 reaches `solid` days (14); a tune is learned when every counted skill is solid.
@@ -127,6 +127,47 @@ Why it replaced SM-2-with-an-Almost (Zak, November 2026):
   row" had no honest one-line explanation. Five numbers do: Settings lists
   them, the Guide prints them (with worked examples from `rulesExample`), and
   every answer button says what it will do.
+
+### Shaky asks how many days
+
+Tapping Shaky does not save straight away: it asks **"Back in how many
+days?"** (`components/ShakyPicker.jsx`), because how bad it was is the
+player's call and not every shaky tune wants tackling tomorrow (Zak, December
+2026). The choices (`shakyChoices`) are a spread under Solid — 1 · 2 · 3 · 5 ·
+7 · 10 · 13 with the defaults — always including the suggestion (the `shaky`
+rule, lit) and the top one, `maxShakyDays` = Solid − 1. Cancel goes back to
+the buttons with nothing saved. The Shaky button reads "you pick" instead of a
+date.
+
+- **The pick becomes the gap**, so the next answer grows from it: Shaky in 5
+  days, then Got it → 13, Almost → 8. A mild Shaky recovers faster than a bad
+  one.
+- **Never solid.** The pick is held under Solid, so a Shaky cannot make a
+  skill solid. It is stored on the answer as given (`days` on the history
+  entry, Shaky only) and clamped by the rules in force on every replay, so a
+  pick survives a change of Solid and comes back if Solid goes back up.
+- **No pick = the old rule.** Answers given before this (and an entry whose
+  pick is removed) use the suggestion, never later than Almost — so the
+  Shaky ≤ Almost ≤ Got it check still holds for it. A pick is the player's
+  judgement and is taken as given; it can outlast an Almost.
+- **Where it shows.** Today's rows (the row then reads "↺ Shaky · back in 5
+  days"), the tune page (which lights today's pick when asked again; picking
+  again replaces it, still one answer a day), and the History editor, which
+  shows the day buttons whenever Shaky is chosen. History rows read "↺ Shaky
+  · 5 days". `editAnswer`'s `days`: left out keeps the pick, null goes back to
+  the suggestion, a number replaces it; turning a Shaky into anything else
+  drops it.
+- Settings' Shaky row is now the **suggested** gap; the Guide says it asks.
+- The picker's buttons have 3 px gaps so seven across stay 44 px wide even
+  with Large text.
+
+verify.mjs pins all of it: the choices under a grid of rules, the pick as the
+gap from any gap up to 400 days and never solid, nonsense picks falling back
+to the suggestion, growth after a pick, preview = tap, the edit rules, and the
+re-clamp under other rules. Its random answer runs now include picks — and,
+for the first time, Shakys at all: its generator returned `seed % n`, whose
+low bits repeat in a short cycle, so a pick from four answers never landed on
+the fourth. It now uses the high bits (`seed >>> 16`).
 
 Details that matter:
 - **`normRules`** makes any stored or typed set consistent: each number in
@@ -370,7 +411,8 @@ schedule: it is the honest measure of what is going stale.
   comping behind a soloist, trading fours, endings, holding the form). Text
   only, deliberately not tracked: most of it is learn-once rather than per-tune,
   so scheduling it per tune would be noise.
-- **Settings** ⚙️ — **How reviews are scheduled**: the five rules, each a
+- **Settings** ⚙️ — **How reviews are scheduled**: the five rules (Shaky's
+  is the suggested gap the day picker lights), each a
   −/+ stepper with a field you can type into (2.25×, 45 days), quick picks
   for the longest gap (1/2/3/6 months, No limit), a live "what that does"
   example, and **Reset to defaults** (two taps; disabled when already on

@@ -13,6 +13,7 @@
 // with Undo — that is also the feedback that a tap registered.
 
 import { useState, useMemo } from 'react';
+import ShakyPicker from '../components/ShakyPicker.jsx';
 import { btn, panel, labelCss, EmptyState, GRADE_UI, gradeText, AnswerLabel, answerBtnInner } from '../components/ui.jsx';
 import { ACCENT } from '../lib/tool.js';
 import { dueCards, todayStr, relativeDay, GRADES, previewAnswer } from '../lib/srs.js';
@@ -23,8 +24,10 @@ const GOT = GRADE_UI.got.color;
 // a row of their own under it — beside the text, three buttons squeezed the
 // skill's description into a sliver. Answered: one line with the result, when
 // it comes back, and Undo.
-function SkillRow({ card, skill, result, nextDue, preview, today, onAnswer, onUndo }) {
+function SkillRow({ card, skill, result, nextDue, preview, today, rules, onAnswer, onUndo }) {
   const answered = result !== undefined;
+  // Shaky asks how many days before it saves (components/ShakyPicker.jsx).
+  const [asking, setAsking] = useState(false);
   return (
     <div style={{ borderTop: '1px solid #1f1d2e', padding: '9px 0' }}>
       {answered ? (
@@ -35,6 +38,11 @@ function SkillRow({ card, skill, result, nextDue, preview, today, onAnswer, onUn
           </span>
           <button onClick={onUndo} style={{ ...btn(false), minHeight: '40px', padding: '6px 12px', color: '#bbb' }}>Undo</button>
         </div>
+      ) : asking ? (
+        <div>
+          <div style={{ fontSize: '13px', fontWeight: 800, color: '#fff', marginBottom: '6px' }}>{skill?.label || card.skill}</div>
+          <ShakyPicker rules={rules} onPick={n => { setAsking(false); onAnswer('shaky', n); }} onCancel={() => setAsking(false)} />
+        </div>
       ) : (
         <div>
           <div style={{ fontSize: '13px', fontWeight: 800, color: '#fff' }}>
@@ -44,9 +52,9 @@ function SkillRow({ card, skill, result, nextDue, preview, today, onAnswer, onUn
           <div style={{ fontSize: '11px', color: '#888', lineHeight: 1.45, marginTop: '2px' }}>{skill?.blurb}</div>
           <div style={{ display: 'flex', gap: '6px', marginTop: '8px' }}>
             {GRADES.map(g => (
-              <button key={g} onClick={() => onAnswer(g)}
+              <button key={g} onClick={() => (g === 'shaky' ? setAsking(true) : onAnswer(g))}
                 style={{ ...btn(true, GRADE_UI[g].color), ...answerBtnInner, flex: 1, minHeight: '50px', padding: '6px 8px', fontSize: '13px' }}>
-                <AnswerLabel label={GRADE_UI[g].label} when={preview ? relativeDay(preview(g).nextDue, today) : null} />
+                <AnswerLabel label={GRADE_UI[g].label} when={g === 'shaky' ? 'you pick' : preview ? relativeDay(preview(g).nextDue, today) : null} />
               </button>
             ))}
           </div>
@@ -74,7 +82,7 @@ export default function TodayTab({ byId, active, srs, notes, skills, rules, onGr
     return [...m].map(([tuneId, cards]) => ({ tuneId, cards: cards.sort((a, b) => skillOrder.get(a.skill) - skillOrder.get(b.skill)) }));
   }, [queue, skillOrder]);
 
-  const answer = (id, g) => { onGrade(id, g); setDone(d => ({ ...d, [id]: g })); };
+  const answer = (id, g, pick) => { onGrade(id, g, pick); setDone(d => ({ ...d, [id]: g })); };
   const undo = id => { onUngrade(id); setDone(d => { const { [id]: _gone, ...rest } = d; return rest; }); };
 
   if (active.length === 0) {
@@ -140,7 +148,7 @@ export default function TodayTab({ byId, active, srs, notes, skills, rules, onGr
           Pick any tune and any skill and play it, chart out of sight — a backing track is fine.
           <b style={{ color: GRADE_UI.got.text }}> Got it</b>: you could call it tonight — through the form from memory, no stopping. Small slips you play through are fine.
           <b style={{ color: GRADE_UI.almost.text }}> Almost</b>: you got through, but needed a peek, a restart or a slower tempo.
-          <b style={{ color: GRADE_UI.shaky.text }}> Shaky</b>: you couldn&rsquo;t get through.
+          <b style={{ color: GRADE_UI.shaky.text }}> Shaky</b>: you couldn&rsquo;t get through — then you say how many days until it comes back.
         </div>
       )}
 
@@ -179,9 +187,9 @@ export default function TodayTab({ byId, active, srs, notes, skills, rules, onGr
 
               {cards.map(c => (
                 <SkillRow key={c.id} card={c} skill={skillById.get(c.skill)} result={done[c.id]}
-                  nextDue={srs[c.id]?.nextDue} today={today}
+                  nextDue={srs[c.id]?.nextDue} today={today} rules={rules}
                   preview={g => previewAnswer(srs[c.id], g, today, rules)}
-                  onAnswer={g => answer(c.id, g)} onUndo={() => undo(c.id)} />
+                  onAnswer={(g, pick) => answer(c.id, g, pick)} onUndo={() => undo(c.id)} />
               ))}
 
               {/* Behind a tap on purpose: your notes may hold the changes, and
